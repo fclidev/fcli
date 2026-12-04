@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, isAbsolute } from "node:path";
 import type { FConfig, UckSource } from "./types.js";
 
 /**
@@ -13,7 +13,39 @@ export const DEFAULTS_REPO =
   process.env.F_UCKS_REPO ?? "@fcli.dev/ucks";
 
 export function fHome(): string {
-  return join(process.env.HOME ?? "", ".f");
+  // The store must never resolve relative to the current directory. With HOME
+  // unset or empty, join(HOME ?? "", ".f") yields ".f", which lands in whatever
+  // directory `f` ran from -- seeding config into a repo or into `/`, where the
+  // project-config walk then re-loads it on every later run underneath it (it
+  // looks exactly like "the store lost all its ucks").
+  const home = process.env.HOME;
+  if (home !== undefined && home !== "" && !isAbsolute(home)) {
+    throw new Error(
+      `refusing to use relative HOME (${JSON.stringify(home)}): the f store would resolve inside the current directory. ` +
+        `Set HOME to an absolute path, or unset it to fall back to the account home directory.`,
+    );
+  }
+
+  // F_HOME is the documented override, subject to the same rule -- a relative
+  // override would put the store in the cwd, the very failure to prevent.
+  const override = process.env.F_HOME;
+  if (override !== undefined && override !== "") {
+    if (!isAbsolute(override)) {
+      throw new Error(`F_HOME must be an absolute path, got ${JSON.stringify(override)}`);
+    }
+    return join(override, ".f");
+  }
+
+  // An UNSET HOME is healthy (os.homedir() gives the passwd entry); an EMPTY HOME
+  // is not, because os.homedir() returns "" for it on Linux -- reject explicitly.
+  const base = home && isAbsolute(home) ? home : homedir();
+  if (!base || !isAbsolute(base)) {
+    throw new Error(
+      `cannot resolve an absolute home directory for the f store (HOME=${JSON.stringify(home)}, ` +
+        `os.homedir()=${JSON.stringify(base)}); set HOME to an absolute path`,
+    );
+  }
+  return join(base, ".f");
 }
 
 /** Global config path: ~/.f/f.config.json */
