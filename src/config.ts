@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { join, isAbsolute } from "node:path";
 import type { FConfig, UckSource } from "./types.js";
 
 /**
@@ -13,7 +14,41 @@ export const DEFAULTS_REPO =
   process.env.F_UCKS_REPO ?? "@fcli.dev/ucks";
 
 export function fHome(): string {
-  return join(process.env.HOME ?? "", ".f");
+  // Validate HOME before anything else. A relative HOME makes the store resolve
+  // inside the current directory -- seeding config into a repo or into `/`,
+  // where the project-config walk then re-loads it on every later run underneath
+  // it, which looks exactly like "the store lost all its ucks".
+  const home = process.env.HOME;
+  if (home !== undefined && home !== "" && !isAbsolute(home)) {
+    throw new Error(
+      `refusing to use relative HOME (${JSON.stringify(home)}): the f store would resolve inside the current directory. ` +
+        `Set HOME to an absolute path, or unset it to fall back to the account home directory.`,
+    );
+  }
+
+  // F_HOME is the documented override, and it is subject to the same rule: a
+  // relative F_HOME would put the store in the cwd, which is the very thing this
+  // function exists to prevent. An override is not exempt.
+  const override = process.env.F_HOME;
+  if (override !== undefined && override !== "") {
+    if (!isAbsolute(override)) {
+      throw new Error(`F_HOME must be an absolute path, got ${JSON.stringify(override)}`);
+    }
+    return join(override, ".f");
+  }
+
+  // An UNSET HOME is the healthy login-shell case, not an error: os.homedir()
+  // resolves the passwd entry, so refusing it would break ordinary shells that
+  // never export HOME. An EMPTY HOME is different -- os.homedir() returns "" for
+  // it on Linux, so falling through there is luck rather than a contract.
+  const base = home && isAbsolute(home) ? home : homedir();
+  if (!base || !isAbsolute(base)) {
+    throw new Error(
+      `cannot resolve an absolute home directory for the f store (HOME=${JSON.stringify(home)}, ` +
+        `os.homedir()=${JSON.stringify(base)}); set HOME to an absolute path`,
+    );
+  }
+  return join(base, ".f");
 }
 
 /** Global config path: ~/.f/f.config.json */
