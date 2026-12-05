@@ -17,13 +17,13 @@
 // HOME is always stated on purpose. It must never be merely "absent from the
 // child env": the runner's own HOME is inherited by spawn when a key is omitted,
 // and the real HOME contains a store, so an omitted HOME silently tests the
-// developer's machine instead of the contract. The unset-HOME case is covered
-// where it can be tested honestly: `os.homedir()` is asserted directly, since the
-// refusal path is what changed and it must not fire there.
+// developer's machine instead of the contract. The genuinely-UNSET-HOME case lives
+// in test/store-home-in-use.test.ts, where the key is removed with
+// `env --unset=NAME` rather than omitted.
 import { describe, it, expect } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, mkdirSync, existsSync } from "node:fs";
-import { tmpdir, homedir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,12 +61,18 @@ describe("store home resolution (#1704)", () => {
     }
   });
 
-  it("refuses an EMPTY HOME: falling through to os.homedir() would be luck, not a contract", () => {
+  it("never puts the store in the cwd for an EMPTY HOME", () => {
+    // The invariant that actually matters, and the one 79ab337 was written to
+    // hold. 79ab337 additionally refused an empty HOME outright; that refusal is
+    // superseded by test/store-home-in-use.test.ts, which measured that the
+    // passwd entry for the numeric uid still names an absolute home when
+    // HOME="" (os.homedir() returns "" there, os.userInfo().username does not),
+    // so the caller gets the account store instead of an exit 1. Refusing was
+    // one way to protect this invariant; resolving is another, and this
+    // assertion is the part that must survive either way.
     const { root, cwd } = scratch();
     try {
       const r = runBare(cwd, { HOME: "" });
-      expect(r.code, `expected non-zero, got ${r.code}: ${r.out}`).not.toBe(0);
-      expect(r.out).toMatch(/absolute home/i);
       expect(existsSync(join(cwd, ".f")), `store leaked into cwd: ${r.out}`).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -112,15 +118,5 @@ describe("store home resolution (#1704)", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
-
-  it("still resolves an UNSET HOME to the account home, so ordinary shells keep working", () => {
-    // An unset HOME is the healthy login-shell case and must NOT be refused. It
-    // cannot be tested by spawning with the key omitted -- the runner's HOME is
-    // inherited then, which is a different machine per developer -- so the
-    // resolution itself is asserted: this is the value fHome() falls back to.
-    const base = homedir();
-    expect(base, "os.homedir() must name a directory for the unset-HOME fallback").toBeTruthy();
-    expect(base.startsWith("/")).toBe(true);
   });
 });
