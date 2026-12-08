@@ -125,8 +125,10 @@ export async function run(argv: string[]): Promise<void> {
   }
 
   if (name === "up") {
-    // --force discards dirty git buckets after one confirmation; without it
-    // dirty buckets are skipped and preserved (see updateAll).
+    // A git bucket is a cache (see updateAll): `f up` overwrites bucket-local work
+    // without asking, and refuses only when a bucket holds commits no remote has.
+    // --force now means "re-copy local sources too"; it used to mean "confirm the
+    // destructive prompt anyway", and there is no prompt left to confirm.
     const force = rest.includes("--force") || rest.includes("-f");
     await updateAll({ force });
     return;

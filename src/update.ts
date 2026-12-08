@@ -1,4 +1,3 @@
-import { createInterface } from "node:readline/promises";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -106,12 +105,14 @@ export async function updateCore(): Promise<void> {
  * forcing overwrite so ucks pick up upstream changes. Local sources are
  * re-copied (force). Network failures are reported per-source, never fatal.
  *
- * Overwrite protection: a force update runs `git reset --hard` on every git
- * bucket, which discards uncommitted and unpushed local work. f up therefore
- * checks before touching anything:
- *   - a git bucket with local changes is SKIPPED (untouched) and named;
- *   - with --force the user is asked once, up front, naming every dirty
- *     bucket, and the run aborts on a "no" (or on non-interactive stdin).
+ * A git bucket is a CACHE, not an editing surface — the invariant store.ts has
+ * documented since it started refusing local sources that resolve inside the store
+ * ("A store bucket is a cache, not an editing surface: install from a separate
+ * clone instead"). So a refresh runs `git reset --hard` + `git clean -fdx` and may
+ * discard edits made in the bucket. There is no prompt: an interactive-only yes/no
+ * could not prevent that destruction anyway (those same commands remove untracked
+ * files without asking anything), and off a TTY it deadlocked — see
+ * assertNoOrphanWork() for the one case that does stop the run.
  */
 export async function updateAll(
   opts: { force?: boolean; __noLockForTests?: boolean } = {}
@@ -128,35 +129,24 @@ export async function updateAll(
     return;
   }
 
-  const dirty = dirtyBuckets(sources);
-
-  if (dirty.length > 0) {
-    for (const d of dirty) {
-      console.error(
-        `f up: ${d.bucket} has local changes (${d.detail}) — ${
-          opts.force ? "will be discarded" : "skipped (use --force to discard)"
-        }`,
-      );
-    }
-    if (!opts.force) {
-      // Leave the dirty buckets untouched; update the rest as normal.
-      const dirtySet = new Set(dirty.map((d) => d.bucket));
-      const rest = sources.filter((src) => !dirtySet.has(sourceBucket(src)));
-      await runSources(rest, opts);
-      return;
-    }
-    if (!await confirm(`f up: discard local changes in ${dirty.length} bucket(s)? [y/N] `)) {
-      console.error("f up: aborted — nothing updated");
-      return;
-    }
+  // The cache invariant says a git bucket's local work is expendable; it says
+  // nothing about a LOCAL source, whose bucket is a copy of a directory the operator
+  // edits directly. So the one hard refusal below also decides how local sources are
+  // installed: when the run may proceed, local sources install unforced, which skips
+  // a present bucket instead of overwriting a copy that may be mid-edit.
+  // installSource(force=false) skips a present local bucket (copyUckToStore returns
+  // early), so the cost of `f uck new` is that the new uck is not in the store until
+  // a plain `f up` runs; `--force` always installs forced.
+  if (assertNoOrphanWork(sources)) {
+    await runSources(sources, { ...opts, localForced: opts.force === true });
+    return;
   }
-
-  await runSources(sources, opts);
+  // Unreachable commits found: the reason is already printed, exitCode is set.
 }
 
 async function runSources(
   sources: UckSource[],
-  opts: { __noLockForTests?: boolean } = {}
+  opts: { __noLockForTests?: boolean; localForced?: boolean } = {}
 ): Promise<void> {
   let ok = 0;
   let unchanged = 0;
@@ -169,7 +159,10 @@ async function runSources(
   const release = opts.__noLockForTests ? () => {} : await acquireStoreLock();
   try {
     for (const src of sources) {
-      const changed = await installSource(src, true);
+      // Git sources ignore `force` (they reset --hard either way), so the flag only
+      // ever meant anything for local and npm sources.
+      const forced = opts.localForced === false ? false : true;
+      const changed = await installSource(src, forced);
       if (changed) ok++;
       else unchanged++;
     }
@@ -183,78 +176,61 @@ async function runSources(
   console.error(`f: update complete — ${parts.join(", ") || "nothing to do"}\n`);
 }
 
-interface DirtyBucket {
-  bucket: string;
-  detail: string;
-}
-
 /**
- * Git-backed buckets whose local work a force update would discard.
- * Dirty = uncommitted changes (working tree, staged or untracked) or commits
- * ahead of the upstream. node_modules and package-lock.json are ignored: both are
- * written by f's own dependency install, so counting them makes `f up` see its own
- * work as the user's and refuse to update the bucket (see below).
+ * Refuse to overwrite commits that no remote has.
+ *
+ * Returns true when it is safe to proceed, false when the store must not be touched.
+ * This replaces the old dirty-bucket check and its confirmation prompt, and the
+ * replacement is far smaller for one reason: a store bucket is a cache (see
+ * updateAll), so "did I leave an edit in here?" was the wrong question. It was also
+ * unanswerable in practice. `f uck new` scaffolds UNTRACKED files, and untracked
+ * files were dirt by that check's own definition, so scaffolding a uck made its
+ * bucket permanently un-refreshable: every `f up` skipped it, `--force` could not
+ * help because the prompt rejects non-TTY stdin (the abort line told you to pass the
+ * flag you had just passed), and the run still reported "1 unchanged" as if the store
+ * were current. The store served stale uck code indefinitely, silently.
+ *
+ * Uncommitted edits and untracked files are not checked at all: the refresh path
+ * already runs `git reset --hard` + `git clean -fdx` (store.ts), and work you meant
+ * to keep belongs in a clone, not in a cache.
+ *
+ * Unreachable commits are the exception because they are not a copy of anything. A
+ * plain "ahead of upstream" count would NOT do: it reads only @{u}, and a bucket
+ * whose origin moved or whose branch has no upstream reports nothing while holding
+ * work that exists nowhere else. `--not --remotes` asks git the real question, over
+ * every remote-tracking ref.
  */
-function dirtyBuckets(sources: UckSource[]): DirtyBucket[] {
+function assertNoOrphanWork(sources: UckSource[]): boolean {
   const wanted = new Set(sources.map((src) => sourceBucket(src)));
-  const out: DirtyBucket[] = [];
+  const stranded: string[] = [];
   for (const repo of installedRepos()) {
     if (!wanted.has(repo.bucket)) continue;
-    const git = (cmd: string): string => {
-      try {
-        return execSync(cmd, {
-          cwd: repo.dir,
-          encoding: "utf8",
-          stdio: ["pipe", "pipe", "pipe"],
-        });
-      } catch {
-        return "";
-      }
-    };
-    // Untracked files too (git clean -fdx would remove them): --untracked-files=all.
-    //
-    // node_modules and package-lock.json are excluded because f itself writes
-    // them: installDepsInTree() runs `npm install` in each uck dir on install and
-    // on `f up`. node_modules is untracked and kept by the refresh path, but
-    // package-lock.json is TRACKED, so without this exclusion `f up` classifies
-    // its own dependency install as the author's uncommitted work — and skips the
-    // bucket it was about to update. Measured on a machine whose only change was
-    // core's own npm install: the bucket was reported with "1 uncommitted
-    // change(s)" and skipped. The user re-runs `f up`, it skips again, and nothing
-    // says why.
-    const status = git(
-      "git status --porcelain --untracked-files=all -- . ':!node_modules' ':!*package-lock.json'"
-    );
-    const ahead = git("git log --oneline @{u}..HEAD 2>/dev/null");
-    const nLocal = status ? status.trim().split("\n").length : 0;
-    const nAhead = ahead ? ahead.trim().split("\n").length : 0;
-    if (nLocal > 0 || nAhead > 0) {
-      const parts = [
-        nLocal > 0 ? `${nLocal} uncommitted change(s)` : null,
-        nAhead > 0 ? `${nAhead} unpushed commit(s)` : null,
-      ].filter(Boolean);
-      out.push({ bucket: repo.bucket, detail: parts.join(", ") });
+    let ahead = "";
+    try {
+      ahead = execSync("git log --oneline HEAD --not --remotes", {
+        cwd: repo.dir,
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+    } catch {
+      // Not a git repo, or a repo with no commits: nothing can be stranded in it.
+      continue;
     }
+    const n = ahead.trim() ? ahead.trim().split("\n").length : 0;
+    if (n > 0) stranded.push(`${repo.bucket} (${n} unreachable commit(s))`);
   }
-  return out;
-}
-
-/**
- * One yes/no on the terminal. Non-TTY (piped stdin) is a "no": an LLM or script
- * that runs `f up` gets an abort it can read, not a silent destructive update.
- * An LLM that really intends to discard the work re-runs with --force and
- * accepts the abort — it cannot type "y" to this prompt.
- */
-async function confirm(prompt: string): Promise<boolean> {
-  if (!process.stdin.isTTY) {
-    console.error("f up: non-interactive — pass --force only if the dirty buckets above may be discarded");
+  if (stranded.length > 0) {
+    console.error(
+      `f up: these buckets have commits no remote has: ${stranded.join(", ")}\n` +
+        `      push them, or move them into a clone: a store bucket is a cache and\n` +
+        `      'f up' overwrites everything else in it without asking.`,
+    );
+    // exitCode + return, never throw/exit(): the reasoning is at the bottom of
+    // cli.ts (a piped stdout can still be buffering when the process terminates),
+    // and every other refusal in core reports and returns rather than rejecting.
+    process.exitCode = 1;
     return false;
   }
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    const ans = (await rl.question(prompt)).trim().toLowerCase();
-    return ans === "y" || ans === "yes";
-  } finally {
-    rl.close();
-  }
+  return true;
 }
+
