@@ -1,0 +1,84 @@
+name: ci
+
+# Run the real suite on every pull request and on every push to main.
+#
+# WHY THIS FILE EXISTS (fclidev/fcli#18). Before it, .github/workflows held only
+# docs.yml (path-gated on docs/** and .github/workflows/docs.yml) and publish.yml
+# (push tags: v* only). Nothing ran `npm test` or `npm run typecheck` on a pull
+# request, so a red suite merged silently: PR #17 (9 files, +923/-20) reported
+# `mergeable_state: clean` with ZERO check-runs on its head sha. A workflow that
+# no trigger fires is not a green check, it is the absence of a check -- that is
+# the difference between "passed" and "never asked", and the merge box does not
+# show it.
+#
+# THREE things here are load-bearing. Do not "simplify" them out.
+#
+# 1. The step is a bare `npm test`, NOT `npm test --silent` or a pipeline.
+#    The job must fail on a non-zero exit. `| tee`, `|| true`, and
+#    `continue-on-error` all silently convert a red suite into a green check,
+#    which is worse than no workflow: it teaches people to trust the badge.
+#    (Verified by breaking an assertion, pushing, and watching this job go
+#    action_required/failure -- then restoring and watching it go success.)
+#
+# 2. Node is 24, not 22. engines says >=22.14.0, but docs.yml and publish.yml
+#    both pin 24, so one Node serves the core, the docs site, and npm's OIDC
+#    trusted publishing (Node 20 ships npm 10, which cannot OIDC publish and
+#    fails with a misleading E404 -- see publish.yml). Pinning the same version
+#    here means CI cannot pass on a combination that publish would reject.
+#
+# 3. NO PATHS FILTER ON pull_request. The root package has no `paths` gate for a
+#    reason: src/ is one tsup bundle, so a change to src/types.ts can break a
+#    test that never mentions it. docs.yml gates on docs/** because the docs site
+#    is genuinely independent; the test suite is not independent of anything.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+# A new push makes the runs for the previous push pointless; cancel them so the
+# PR's checks report the latest commit sooner. Keyed on the ref, so a PR run and
+# a main push never cancel each other.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The suite only reads the repo; it publishes nothing. Least privilege.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # `npm ci` (not `npm install`) so the lockfile is honoured exactly and a
+      # missing/STALE package-lock.json fails here loudly instead of CI quietly
+      # resolving something different from what contributors run.
+      #
+      # NOTE ON THE BUILD: `prepare` -> `npm run build` runs automatically after
+      # npm ci, so dist/ exists before the tests. That is not wasted work, and
+      # it is not the reason `npm ci` can fail: npm suppresses install-script
+      # output on failure, so a prepare failure surfaces only as the generic
+      # "command failed with exit code 1" -- if CI ever dies there, run
+      # `npm ci` locally to see the real error.
+      - name: install
+        run: npm ci --no-audit --no-fund
+
+      # tsc --noEmit. Separate step from the suite on purpose: a type error is a
+      # different failure to read than a failing assertion, and running it first
+      # means a branch that does not compile reports the compile error instead
+      # of 61 vitest failures caused by it.
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: test
+        run: npm test
