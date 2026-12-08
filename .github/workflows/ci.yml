@@ -82,3 +82,14 @@ jobs:
 
       - name: test
         run: npm test
+
+      # Dead-weight guard: every module under src/ must be reachable from
+      # src/index.ts, and dist/index.js must be built from that graph and nothing
+      # else. Runs after the build that `npm ci` triggers via `prepare`.
+      #
+      # This step exists because src/ucks/fj-http.ts lived in core with a green
+      # suite while the published artifact contained none of it: a test can import
+      # a module that the entry point never reaches, so `npm test` cannot see dead
+      # code. See scripts/check-core.mjs for what it asserts and what it does not.
+      - name: check-core
+        run: node scripts/check-core.mjs
