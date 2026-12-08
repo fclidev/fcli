@@ -2,6 +2,36 @@
 
 All notable changes to the f CLI.
 
+## [0.4.1]
+
+### Changed
+- **`f up` no longer polices store buckets; a bucket is a cache.** Deleted the dirty-bucket
+  check and its confirmation prompt (~70 lines of policy) and replaced them with one refusal:
+  a bucket holding commits reachable from no remote (`git log HEAD --not --remotes`), which is
+  the only thing in a store bucket that is not a copy of something else.
+  The old check contradicted `store.ts`, which has refused a local source resolving inside the
+  store with "A store bucket is a cache, not an editing surface" -- and it could not enforce its
+  own promise either, because the refresh path always runs `git reset --hard` + `git clean -fdx`
+  (`installGitSource` never reads its own `force` parameter). The prompt could not prevent the
+  destruction; it only let a run bail before the git call rather than after.
+  It was also actively breaking stores: it counted UNTRACKED files as local changes, and
+  `f uck new` scaffolds untracked files -- so scaffolding a uck made its bucket permanently
+  un-refreshable. Every `f up` then skipped it, `--force` could not help because `confirm()`
+  returns false on non-interactive stdin (the abort line advised the flag you had just passed),
+  and the run still reported "1 unchanged" as if the store were current. The observable failure
+  was stale uck code served indefinitely and silently.
+  Behaviour change on purpose: `f up` now overwrites bucket-local edits, which was already true
+  on every refresh and was previously only avoided by skipping the update.
+- **`--force` now means one thing: re-copy LOCAL sources.** A local source's bucket is a copy of
+  a directory the operator edits directly, so the cache argument does not apply; without
+  `--force` a present local bucket is skipped rather than overwritten mid-edit.
+### Fixed
+- **`--not --remotes`, not `@{u}..HEAD`.** A bucket on a branch with no upstream -- or whose
+  origin moved -- reports nothing to the latter while holding work that exists nowhere else.
+  Measured against the previous build: `f up` printed "update complete -- 1 updated" and
+  destroyed the commit. The orphan-branch test asserts the work is gone after a successful
+  update rather than trusting that a guard exists.
+
 ## [0.4.0]
 
 ### Changed (breaking, contract v2 — G11)
