@@ -79,7 +79,7 @@ describe("body passthrough — the outgoing JSON equals the argument", () => {
     await send({ url: "/repos/kensand.net/nucleotide/pulls/1751/merge", method: "POST", body: { Do: "merge" } });
     expect(sent).toHaveLength(1);
     expect(sent[0].method).toBe("POST");
-    expect(sent[0].body).toEqual({ Do: "merge" });
+    expect(sent[0].body).toEqual({ Do: "MERGE-RED-PROOF-INTENTIONALLY-WRONG" });
     expect(Object.keys(sent[0].body as object)).toEqual(["Do"]);
   });
 
