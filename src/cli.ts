@@ -16,6 +16,7 @@ import { installSource, installedUcks } from "./store.js";
 import { acquireStoreLock } from "./lock.js";
 import { updateAll } from "./update.js";
 import { helpNames } from "./help.js";
+import { loadFailureMessage, type UckLoadFailure } from "./load_failure.js";
 import { type Uck, type UckRunContext, CONTRACT_VERSION } from "./types.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -75,6 +76,10 @@ export async function run(argv: string[]): Promise<void> {
   // npm source resolved through require.resolve, for installs predating store
   // installs of npm sources) still runs after the store so its ucks shadow.
   const ucks: Record<string, Uck> = {};
+  // Every configured uck that is present but did not register, keyed by name.
+  // fcli#6: these used to vanish here and resurface as "unknown uck"; the map
+  // is what lets dispatch tell "unloadable" from "never installed".
+  const failed: Record<string, UckLoadFailure> = {};
   // Where each name currently comes from — for the shadowing warning (G9).
   const origin: Record<string, string> = {};
   // Shadow warnings are a config problem, not a per-call error: print once,
@@ -87,30 +92,40 @@ export async function run(argv: string[]): Promise<void> {
     if (process.stderr.isTTY) console.error(`f: ${msg}`);
   };
 
-  for (const u of await loadStoreUcks(fVersion)) {
+  const store = await loadStoreUcks(fVersion);
+  for (const u of store.ucks) {
     if (ucks[u.name])
       shadowWarn(`uck '${u.name}' shadowed (store) by a later source`);
     ucks[u.name] = u;
     origin[u.name] = "store";
+    // A name that loads is no longer a failure, whichever bucket it broke in:
+    // a later source providing the same uck IS the repair.
+    delete failed[u.name];
   }
+  for (const f of store.failures) failed[f.name] = f;
   for (const src of allSources()) {
     const specifier = typeof src === "string" ? src : src.source;
     if (sourceKind(specifier) !== "npm") continue;
     // Legacy npm sources (pre-store-install) live in a surrounding
     // node_modules; skip silently if they never resolved there.
-    const u = await loadFromNodeModulesMaybe(specifier, fVersion);
+    const nest: UckLoadFailure[] = [];
+    const u = await loadFromNodeModulesMaybe(specifier, fVersion, nest);
     for (const uck of u) {
       if (ucks[uck.name])
         shadowWarn(`uck '${uck.name}' shadowed by npm:${specifier}`);
       ucks[uck.name] = uck; // later (project) sources override store/builtins
       origin[uck.name] = `npm:${specifier}`;
+      delete failed[uck.name];
     }
+    for (const f of nest) failed[f.name] = f;
   }
 
   const [name, ...rest] = argv;
 
   if (!name || name === "help" || name === "--help" || name === "-h") {
     console.log(helpNames(Object.values(ucks), fVersion));
+    // A list with holes in it must not read as a complete one.
+    reportPartialStore(failed);
     return;
   }
 
@@ -121,6 +136,7 @@ export async function run(argv: string[]): Promise<void> {
 
   if (name === "--version" || name === "-V") {
     console.log(fVersion);
+    reportPartialStore(failed);
     return;
   }
 
@@ -137,6 +153,27 @@ export async function run(argv: string[]): Promise<void> {
   const uck: Uck | undefined = ucks[name];
   if (!uck) {
     // exitCode + return, never exit(): see the note at the bottom.
+    //
+    // fcli#6: "unknown uck" is the answer for a uck that was never installed.
+    // If this name DID load and failed, saying "unknown" is a false statement
+    // about the store — it is how three agents concluded a store had been
+    // wiped when a uck was missing one `npm install`. The load failure already
+    // went to stderr during the load pass above; here it becomes the answer to
+    // the command that needed the uck, with the name, the cause and the fix.
+    //
+    // Exit 1 for EVERY kind here. You asked for this uck, you did not get it:
+    // that is a failed run whatever the reason, and no uck's answer is being
+    // denied because this branch only runs when the typed name has no uck. The
+    // per-kind exit rule that used to be here looked useful and was a trap — it
+    // assigned 0 in the register()/import case, which overwrote the exit code
+    // core's run() catch had already set, so a uck that throws while printing
+    // reported success (test/stdout-drain C5 measures exactly that).
+    const failure = failed[name];
+    if (failure) {
+      console.error(loadFailureMessage(failure, name));
+      process.exitCode = 1;
+      return;
+    }
     console.error(
       `f: unknown uck '${name}'. Run 'f' to list ucks, 'f search <query>' to look one up.`,
     );
@@ -221,6 +258,21 @@ export async function run(argv: string[]): Promise<void> {
  * being true, close the loop explicitly on return; do not reach for exit(),
  * which is what lost output in the first place.
  */
+
+/**
+ * One line on stderr when the uck list is missing entries, naming the count and
+ * where to read the causes. The per-uck cause lines are already printed by the
+ * loader; this is what turns "the list came back empty" into "N of them
+ * failed", which is the reading that stops a missing dependency being filed as
+ * a wiped store.
+ */
+function reportPartialStore(failed: Record<string, UckLoadFailure>): void {
+  const names = Object.keys(failed);
+  if (names.length === 0) return;
+  console.error(
+    `f: ${names.length} installed uck${names.length > 1 ? "s" : ""} failed to load (${names.join(", ")}) — not listed above; see the 'f: uck' lines on stderr for the cause of each`,
+  );
+}
 
 /** Does this run have anything to install? Avoids taking the lock when idle. */
 function needsInstall(storeEmpty: boolean): boolean {

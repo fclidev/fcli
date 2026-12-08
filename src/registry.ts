@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
-import { join, resolve, isAbsolute } from "node:path";
+import { dirname, join, resolve, isAbsolute } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { clampDesc, satisfiesMinF, CONTRACT_VERSION, type Uck, type UckRegisterContext, type UckModule, type UckSource } from "./types.js";
+import { classifyLoadError, type UckLoadFailure } from "./load_failure.js";
 import { installedUcks, resolvedUcks } from "./store.js";
 
 const require = createRequire(import.meta.url);
@@ -36,55 +37,88 @@ function toImportUrl(entry: string): string {
   return pathToFileURL(abs).href;
 }
 
+/** What one load pass produced: the ucks that loaded, and the ones that could not.
+ *
+ * The failures travel as a **value**, not only as console noise. fcli#6: a
+ * skipped uck left no trace on the command that needed it, so "installed but
+ * unloadable" was indistinguishable from "never installed" — and those two
+ * states have completely different fixes. Dispatch reads `failures`; stderr is
+ * for an operator watching a command that answered from elsewhere. */
+export interface LoadResult {
+  ucks: Uck[];
+  failures: UckLoadFailure[];
+}
+
 /** Load every uck in the store, in stable load order. Later buckets shadow earlier ones.
  *
  * Load is one pass for discovery purposes: register() receives no view of its
  * peers at all (G11), so nothing here depends on load order any more. Order
  * still decides name shadowing (N9, last wins), which is the only remaining
  * reason it has to be stable. */
-export async function loadStoreUcks(fVersion: string): Promise<Uck[]> {
+export async function loadStoreUcks(fVersion: string): Promise<LoadResult> {
   // Iterate the discovered entries directly, in load order. resolvedUcks() keys
   // by DIRECTORY basename, which is not the same thing as a registered uck name
   // (a local source is flattened, so its ucks sit at <store>/<uck>/ while the
   // label is the parent) — keying the loop by registered name makes that
   // mismatch a silent miss. Iterating entries keeps dir and name paired, which
   // is the invariant the loader actually needs.
-  const results: Uck[] = [];
+  const ucks: Uck[] = [];
+  const failures: UckLoadFailure[] = [];
 
   for (const entry of installedUcks()) {
     const indexPath = join(entry.dir, "index.js");
     if (!existsSync(indexPath)) continue;
 
-    const loaded = await loadUckModule(indexPath, entry.name, fVersion, `store:${entry.bucket}`);
-    results.push(...loaded);
+    const loaded = await loadUckModule(indexPath, entry.name, fVersion, entry.bucket, failures);
+    ucks.push(...loaded);
   }
 
-  return results;
+  return { ucks, failures };
 }
 
 /**
  * Load a single uck module (index.js) and run its register().
  *
- * `origin` names where the uck came from (bucket or npm specifier) and is used
- * in the name-collision warning when the same uck name registers twice.
+ * `bucket` names the store bucket (or npm specifier) the uck came from. It is
+ * used in the name-collision warning (G9) and in a load failure's hint, which
+ * has to say where the uck lives before the hint is runnable.
+ *
+ * `failures`, when supplied, collects every uck this call refused to load. A
+ * refused uck is recorded there AND printed — printing is the warning f already
+ * emitted (same wording), collecting is what lets `f <uck>` answer with more
+ * than "unknown uck". Omit it (in-process callers, tests) and behaviour is
+ * exactly what it was: print, return nothing.
  */
 export async function loadUckModule(
   indexPath: string,
   self: string,
   fVersion: string,
-  origin: string,
+  bucket: string | null,
+  failures?: UckLoadFailure[],
 ): Promise<Uck[]> {
+  const dir = dirname(indexPath);
+  const record = (kind: UckLoadFailure["kind"], missing: string | null, reason: string) => {
+    failures?.push({ name: self, bucket, dir, kind, missing, reason });
+  };
+
   let mod: UckModule;
   try {
     const imported = await import(toImportUrl(indexPath));
     mod = imported.default ?? imported;
   } catch (e) {
-    console.error(`f: uck '${self}': ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+    const { kind, missing, reason } = classifyLoadError(e);
+    console.error(`f: uck '${self}': ${reason}`);
+    record(kind, missing, reason);
     return [];
   }
 
   if (typeof mod.register !== "function") {
-    console.error(`f: uck '${self}': index.js must export register(ctx)`);
+    const reason = "index.js must export register(ctx)";
+    console.error(`f: uck '${self}': ${reason}`);
+    // Nothing an install runs fixes this, and no module resolution was involved
+    // — but it IS a configured uck missing from the registry, so it must not
+    // read as "never installed" either.
+    record("malformed", null, reason);
     return [];
   }
 
@@ -98,7 +132,9 @@ export async function loadUckModule(
   try {
     newUcks = mod.register(ctx);
   } catch (e) {
-    console.error(`f: uck '${self}': register() threw ${e instanceof Error ? e.message : e}`);
+    const { reason } = classifyLoadError(e, "register");
+    console.error(`f: uck '${self}': register() threw ${reason}`);
+    record("register", null, `register() threw ${reason}`);
     return [];
   }
 
@@ -108,14 +144,16 @@ export async function loadUckModule(
   // ambiguous (ctx.self would be wrong for all but one), so core loads only
   // the first and warns. Contract: split multi-uck dirs into one dir each.
   if (newUcks.length > 1) {
-    console.error(`f: uck dir '${self}' (${origin}) registered ${newUcks.length} ucks; loading only '${newUcks[0].name}' — one uck per directory, split the rest into their own dirs`);
+    console.error(`f: uck dir '${self}' (${bucket}) registered ${newUcks.length} ucks; loading only '${newUcks[0].name}' — one uck per directory, split the rest into their own dirs`);
     newUcks = newUcks.slice(0, 1);
   }
 
   const out: Uck[] = [];
   for (const u of newUcks) {
     if (!u.name || typeof u.run !== "function") {
-      console.error(`f: uck '${self}' (${origin}): register() returned an invalid uck (needs name + run)`);
+      const reason = "register() returned an invalid uck (needs name + run)";
+      console.error(`f: uck '${self}' (${bucket}): ${reason}`);
+      record("malformed", null, reason);
       continue;
     }
     // G2: desc is one line, capped. Clamp here so f help and ctx.ucks agree.
@@ -136,6 +174,7 @@ export async function loadUckModule(
 export async function loadFromNodeModules(
   specifier: string,
   fVersion: string,
+  failures?: UckLoadFailure[],
 ): Promise<Uck[]> {
   let resolved: string;
   try {
@@ -145,7 +184,7 @@ export async function loadFromNodeModules(
     return [];
   }
   const name = specifier.includes("/") ? specifier.split("/").pop()! : specifier;
-  return loadUckModule(resolved, name, fVersion, `npm:${specifier}`);
+  return loadUckModule(resolved, name, fVersion, `npm:${specifier}`, failures);
 }
 
 /**
@@ -160,6 +199,7 @@ export async function loadFromNodeModules(
 export async function loadFromNodeModulesMaybe(
   specifier: string,
   fVersion: string,
+  failures?: UckLoadFailure[],
 ): Promise<Uck[]> {
   let resolved: string;
   try {
@@ -168,5 +208,5 @@ export async function loadFromNodeModulesMaybe(
     return [];
   }
   const name = specifier.includes("/") ? specifier.split("/").pop()! : specifier;
-  return loadUckModule(resolved, name, fVersion, `npm:${specifier}`);
+  return loadUckModule(resolved, name, fVersion, `npm:${specifier}`, failures);
 }

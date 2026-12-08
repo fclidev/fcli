@@ -2,6 +2,25 @@
 
 All notable changes to the f CLI.
 
+## [Unreleased]
+
+### Fixed
+- **A uck whose dependencies are missing is reported as broken, not absent** (fcli#6). A uck
+  that failed to load was skipped and the operator got `f: unknown uck '<name>'`, so "installed
+  but unloadable" — the state one `npm install` fixes — was indistinguishable from "never
+  installed". Observed on the fleet: images booted with a pruned `node_modules`, every store uck
+  silently gone from `f`'s list, three agents independently concluding the store had been wiped.
+  `f <uck>` now prints the uck's directory, the cause Node reported, the missing specifier, and
+  the command that repairs it, and exits 1. `f`/`f --version` print one line naming how many
+  installed ucks failed and which, so a short list cannot read as an empty store. The
+  `unknown uck` message for a genuinely absent uck is unchanged.
+- **Load failures are classified, not guessed from prose.** `registry.ts` returns
+  `{ ucks, failures }` and the failure carries a `kind` (`missing-dep` / `register` / `import` /
+  `malformed`) plus the unresolved specifier, so the repair hint differs by cause: an `npm
+  install` for a missing dependency, and "fix the module" for a `register()` that throws. Both
+  `ERR_MODULE_NOT_FOUND` and a bundler's `Failed to load url …` count, since the latter is what
+  the loader reports when a uck is imported through one.
+
 ## [0.4.1]
 
 ### Changed

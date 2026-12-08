@@ -184,6 +184,18 @@ Every uck f knows about lives under **`~/.f/ucks/<bucket>/`**. `<bucket>` is the
 - **Normal runs** just load the store — instant, no network.
 - **`f up`** forces re-download.
 - **Shadowing:** if two sources provide the same uck name, the **later** source wins (project config is read after global, so a project uck overrides a same-named default). Both stay in the store; only the later one loads.
+- **A uck that cannot load is reported as broken, not absent.** If a uck's dependencies are missing (`node_modules` pruned, an install that failed), `f <uck>` names the uck, the missing package and the command that fixes it, and exits 1:
+
+  ```
+  $ f fj
+  f: uck 'fj' is installed but could not load, so 'f fj' cannot run
+    uck:      /home/u/.f/ucks/kensand-fcli-ucks/fj
+    cause:    Cannot find package 'jsonpath-plus' imported from /home/u/.f/ucks/kensand-fcli-ucks/fj/index.js
+    missing:  jsonpath-plus
+    fix:      run: npm install --prefix /home/u/.f/ucks/kensand-fcli-ucks/fj
+  ```
+
+  `f: unknown uck 'fj'` means the uck is **not in the store**; the block above means it **is**, and something else is wrong. Those used to be the same message, which made a pruned `node_modules` indistinguishable from a wiped store. `f` (the list) prints the healthy ucks and then one line naming how many failed and which, so a short list is never mistaken for an empty store.
 
 ## Config
 

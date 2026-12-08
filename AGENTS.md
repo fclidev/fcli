@@ -107,11 +107,23 @@ CONTRACT.md §5–§7. Peers classify creds errors **structurally**
    node_modules; it does not import any uck. Ucks may import each other and
    use the full Node runtime (no sandbox).
 
-4. **`getFVersion()` matches on `bin.f`, not the package name** (see cli.ts).
+4. **A uck that is installed but cannot load never reports as "unknown uck".**
+   `registry.ts` collects every refused uck into `UckLoadFailure[]` (see
+   `load_failure.ts` for the kinds) and `cli.ts` prints that block on the command
+   that needed the uck. The rule is *two states, two messages*: `unknown uck`
+   means not in the store, `is installed but …` means it is and something else is
+   wrong. Do not merge them — the merge is fcli#6, where three agents read a
+   missing dependency as a wiped store. The hint's command must END the line (see
+   `repairHint`): a trailing parenthetical wraps in a terminal and reaches the
+   shell as argv. Also do not make the exit code vary by failure kind: a load
+   failure where the uck was typed always exits 1, and assigning 0 there clobbers
+   the code core's `run()` catch already set (stdout-drain C5).
+
+5. **`getFVersion()` matches on `bin.f`, not the package name** (see cli.ts).
    If you rename the package again, the version detection still works — keep
    it name-agnostic.
 
-5. **Config keys.** `f.config.json` uses the `ucks` array. `readConfigFile`
+6. **Config keys.** `f.config.json` uses the `ucks` array. `readConfigFile`
    also accepts legacy `extensions` for back-compat — keep that tolerant.
 
 ## Sources (f.config.json `ucks` array)
