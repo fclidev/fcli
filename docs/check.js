@@ -78,6 +78,24 @@ const SEARCH_MOUNT = /<main id="main"[^>]*>\s*<button[^>]*class="menu"/;
 // assets/search.js is loaded as a classic script, so `export` there is a SyntaxError that
 // kills the file silently and takes search with it, build green.
 const ESM_IN_CLASSIC_SCRIPT = /(^|[\s;])export\s/;
+// The hero headline breaks into two block spans with a literal space between the tags, and
+// page text (llms.txt headings, the accessible name) is read from tags joined by a space:
+// drop that space and "interface" glues to "for", swap it for <br> and a newline does it.
+const HERO_TITLE = /<h1 class="hero-title"><span>[^<]*<\/span> <span>[^<]*<\/span><\/h1>/;
+const HERO_PAGE = "/index.html";
+// style.css is copied to dist/ verbatim, so nothing in the build reads it. These are the
+// rules the headline's size and weight come from: UA h1 defaults inherit into the two
+// spans, so a lost rule makes the hero taller with the build green.
+const HERO_CSS = [
+  /\.hero-title,\s*\.hero-title > span\s*\{[^}]*font-size:\s*clamp\(2\.1rem, 4\.6vw, 3\.15rem\)/,
+  /\.hero-title,\s*\.hero-title > span\s*\{[^}]*font-weight:\s*700/,
+  /\.hero-title,\s*\.hero-title > span\s*\{[^}]*line-height:\s*1\.08/,
+  /\.hero-title,\s*\.hero-title > span\s*\{[^}]*letter-spacing:\s*-0\.035em/,
+  /\.hero-title,\s*\.hero-title > span\s*\{[^}]*display:\s*block/,
+  /\.hero-title\s*\{[^}]*margin:\s*0 0 0\.9rem/,
+];
+// Narrow screen override, inside the @media block that holds it.
+const HERO_CSS_NARROW = /\.hero-title,[\s\S]*?\.hero-title > span\s*\{[^}]*font-size:\s*1\.9rem/;
 
 // The error page is a real HTML file and gets the same head/asset checks as every page,
 // but it is deliberately absent from search.json and llms.txt, so it is counted apart.
@@ -103,6 +121,13 @@ for (const file of htmlFiles) {
     const h1s = [...main.matchAll(/<h1\b/g)];
     if (h1s.length !== 1)
       fail(`${url}: ${h1s.length} <h1> in <main>, expected exactly 1`);
+    if (url === HERO_PAGE) {
+      const hero = /<header class="hero">([\s\S]*?)<\/header>/.exec(html)?.[1];
+      if (hero === undefined)
+        fail(`${url}: no <header class="hero"> — nothing carries the headline`);
+      else if (!HERO_TITLE.test(hero))
+        fail(`${url}: hero headline is not two block spans with a space between them — page text reads it glued or broken`);
+    }
   }
 
   // Heading levels must ascend one at a time.
@@ -205,6 +230,20 @@ for (const asset of ["app.js", "search.js"]) {
     if (!/getElementById\("main"\)/.test(code))
       fail('dist/app.js no longer mounts search in getElementById("main")');
   }
+}
+
+// The headline's CSS lives in a file no build step parses, so a dropped rule ships quiet.
+const heroCss = existsSync(join(DIST, "style.css")) ? readFileSync(join(DIST, "style.css"), "utf8") : "";
+if (!heroCss) fail("dist/style.css missing — every page would be unstyled");
+else {
+  for (const rule of HERO_CSS)
+    if (!rule.test(heroCss))
+      fail(`dist/style.css no longer carries the hero headline rule ${rule}`);
+  const media = [...heroCss.matchAll(/@media[^{]*\{([\s\S]*?)\n\}/g)]
+    .map((m) => m[1])
+    .find((b) => b.includes(".hero-title"));
+  if (!media || !HERO_CSS_NARROW.test(media))
+    fail("dist/style.css no longer carries the narrow-screen hero headline size");
 }
 
 // search.json is fetched by assets/app.js at the site root; if it is absent or malformed,

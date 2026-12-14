@@ -489,11 +489,25 @@ body.home .page {
 body.home .hero {
   max-width: none;
 }
+body.home .hero-title,
 body.home .hero-lede,
 body.home article {
   max-width: var(--measure);
 }
 
+/* The inter-tag space keeps textContent readable; UA h1 defaults inherit into the spans, so size and weight are set on them. */
+.hero-title,
+.hero-title > span {
+  display: block;
+  font-size: clamp(2.1rem, 4.6vw, 3.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+.hero-title {
+  margin: 0 0 0.9rem;
+  text-wrap: balance;
+}
 
 .hero-tag {
   /* The catchphrase, one notch under the headline: set in the accent, sized to
@@ -1109,6 +1123,10 @@ body.has-hero .search {
   }
   .hero {
     padding-top: 0.5rem;
+  }
+  .hero-title,
+  .hero-title > span {
+    font-size: 1.9rem;
   }
   .hero-lede {
     font-size: 1.02rem;
