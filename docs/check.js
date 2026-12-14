@@ -20,7 +20,7 @@
 //
 // Exit 1 on any problem; npm run check runs this after astro build.
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, globSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -86,6 +86,42 @@ for (const file of htmlFiles) {
   const html = readFileSync(file, "utf8");
   const url = "/" + file.slice(DIST.length + 1).replaceAll("\\", "/");
 
+  // Scope is <main>: the toc and sidebar are chrome and their h2s are intentional.
+  const main = /<main id="main">([\s\S]*?)<\/main>/.exec(html)?.[1];
+  if (main === undefined) fail(`${url}: no <main> — heading check cannot run`);
+  else {
+    const h1s = [...main.matchAll(/<h1\b/g)];
+    if (h1s.length !== 1)
+      fail(`${url}: ${h1s.length} <h1> in <main>, expected exactly 1`);
+  }
+
+  // Heading levels must ascend one at a time.
+  let prev = 0;
+  for (const m of main === undefined ? [] : main.matchAll(/<h([1-6])\b/g)) {
+    const level = +m[1];
+    if (prev && level > prev + 1) {
+      fail(`${url}: h${level} directly under h${prev} — skipped a heading level`);
+      break;
+    }
+    prev = level;
+  }
+
+  // Head contract: "f - <page>" plus these tags, on every page, absolute URLs only.
+  const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? "";
+  if (!/^f\s+\S/.test(title))
+    fail(`${url}: <title>${title}</title> — expected "f - <page>"`);
+  if (!/<meta property="og:url" content="[^"]+"/.test(html))
+    fail(`${url}: no og:url`);
+  if (!/<meta name="twitter:title" content="[^"]+"/.test(html))
+    fail(`${url}: no twitter:title`);
+  if (!/<meta name="twitter:description" content="[^"]+"/.test(html))
+    fail(`${url}: no twitter:description`);
+  if (!/<html lang="[a-z]/.test(html)) fail(`${url}: <html> has no lang`);
+  const canonical = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1];
+  if (!canonical) fail(`${url}: no canonical`);
+  else if (!canonical.startsWith(`${SITE}/`))
+    fail(`${url}: canonical is not an absolute ${SITE} URL — ${canonical}`);
+
   // Pages serves the published root directly, so hand-written asset paths must be
   // root-absolute. Relative ones work at / and 404 at /foo/.
   for (const m of html.matchAll(/<(?:link|script)[^>]*\b(?:href|src)="([^"]+)"/g)) {
@@ -119,6 +155,15 @@ for (const file of htmlFiles) {
     fail(`${url}: og:image is not an absolute ${SITE} URL — ${ogImg}`);
   else if (!existsSync(join(DIST, ogImg.slice(SITE.length))))
     fail(`${url}: og:image not in dist/ — ${ogImg}`);
+}
+
+// Every content file must still open with its frontmatter delimiter.
+const CONTENT = join(ROOT, "src", "content", "pages");
+const mdFiles = globSync("**/*.md", { cwd: CONTENT });
+if (!mdFiles.length) fail(`no content files under ${CONTENT}`);
+for (const rel of mdFiles) {
+  const first = readFileSync(join(CONTENT, rel), "utf8").split("\n", 1)[0].trim();
+  if (first !== "---") fail(`src/content/pages/${rel}: does not start with ---`);
 }
 
 // search.json is fetched by assets/app.js at the site root; if it is absent or malformed,

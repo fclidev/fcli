@@ -12,6 +12,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BRAND } from "../nav.ts";
 
 /** Per-page body cap, as the previous index had. Long pages are clipped, not dropped. */
 const BODY_LIMIT = 4000;
@@ -68,7 +69,11 @@ export default function siteIndex() {
             const article = /<article>([\s\S]*?)<\/article>/.exec(html)?.[1] ?? "";
             return {
               url,
-              title: decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? ""),
+              // The h1, not the title: the title is brand-prefixed on every page.
+              title: decode(
+                /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1]
+                  ?.replace(/<[^>]+>/g, "") ?? "",
+              ).trim(),
               // The page's own description, so the index agrees with the snippet a
               // search engine shows instead of recomputing it.
               summary: decode(
@@ -92,10 +97,15 @@ export default function siteIndex() {
           "utf8",
         );
 
-        // llms.txt: title, canonical URL, then text — the previous file's shape.
+        // llms.txt: one h1 for the file, one h2 per page.
         writeFileSync(
           join(out, "llms.txt"),
-          docs.map((d) => `# ${d.title}\n${origin}${d.url}\n\n${d.text}\n`).join("\n"),
+          [
+            `# ${BRAND}`,
+            `${origin}/`,
+            "",
+            ...docs.map((d) => `## [${d.title}](${origin}${d.url})\n\n${d.text}\n`),
+          ].join("\n"),
           "utf8",
         );
       },

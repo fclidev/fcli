@@ -27,12 +27,12 @@
  * fewer entry. See check.js's page-count assertion.
  */
 import Page from "../layouts/Page.astro";
-import { allTitles, LABELS, PAGES, UNLINKED_PAGES, urlFor } from "../nav";
+import { allTitles, LABELS, PAGES, UNLINKED_PAGES, routeTitle, urlFor } from "../nav";
 ---
 
 <Page
-  title="Not found"
-  description="That page does not exist. Several documentation pages moved under /docs/; the sidebar lists everything that is here."
+  title={routeTitle("Page not found")}
+  description="Page not found. Several documentation pages moved under /docs/, so an old link lands here; the list below is everything the site publishes."
   slug=""
   url="/404.html"
   titles={allTitles([])}

@@ -24,7 +24,7 @@
  */
 import { getCollection, render } from "astro:content";
 import Page from "../layouts/Page.astro";
-import { allSlugs, allTitles, ROUTE_PAGES, UNLINKED_PAGES, titleFor, urlFor } from "../nav";
+import { allSlugs, allTitles, LABELS, ROUTE_PAGES, UNLINKED_PAGES, titleFor, urlFor } from "../nav";
 
 export async function getStaticPaths() {
   const entries = await getCollection("pages");
@@ -94,7 +94,7 @@ const toc = headings.map((h) => ({ id: h.slug, text: h.text, level: h.depth }));
 ---
 
 <Page
-  title={titleFor(slug, entry.data.title)}
+  title={titleFor(slug, LABELS[slug] ?? entry.data.title)}
   description={entry.data.description ?? entry.data.summary}
   slug={slug}
   url={urlFor(slug)}

@@ -133,14 +133,17 @@ export const SECTION_OF = new Map<string, string>(
   PAGES.flatMap((s) => s.items.map((slug) => [slug, s.title] as const)),
 );
 
-/**
- * The <title> for a slug, given its frontmatter title.
- *
- * The homepage's frontmatter title is "Overview", but the tab and og:title have always
- * read "f". The old generator handled this by special-casing the homepage inside
- * pageHead(); this keeps the same output with the special case next to the rest of the
- * URL space. Every other page titles itself from its own frontmatter.
- */
-export function titleFor(slug: string, frontmatterTitle: string): string {
-  return slug === "index" ? "f" : frontmatterTitle;
+/** The <title> for a slug: brand first, then the page name. */
+export const BRAND = "f";
+
+/** Homepage title, where the frontmatter title ("Overview") is not the page name. */
+export const HOMEPAGE_TITLE = "f - a CLI for LLM agents";
+
+export function titleFor(slug: string, pageName: string): string {
+  return slug === "index" ? HOMEPAGE_TITLE : `${BRAND} - ${pageName}`;
+}
+
+/** <title> for a route page, which has no slug to give titleFor(). */
+export function routeTitle(pageName: string): string {
+  return `${BRAND} - ${pageName}`;
 }

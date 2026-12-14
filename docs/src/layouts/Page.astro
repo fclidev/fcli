@@ -90,7 +90,11 @@ const canonical = new URL(url, SITE).href;
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -127,7 +131,7 @@ const canonical = new URL(url, SITE).href;
       <aside>
         {
           hasToc && (
-            <nav class="toc">
+            <nav class="toc" aria-label="On this page">
               <h2>On this page</h2>
               {tocEntries.map((h) => <a href={`#${h.id}`}>{h.text}</a>)}
             </nav>

@@ -20,7 +20,7 @@
  * frontmatter with a title and a generated body would describe nothing.
  */
 import Page from "../../layouts/Page.astro";
-import { allTitles, LABELS, PAGES, urlFor } from "../../nav";
+import { allTitles, LABELS, PAGES, routeTitle, urlFor } from "../../nav";
 
 // Only the documentation sections appear here. "Start" (overview, install, quickstart)
 // is reachable from the logo and the top bar, and repeating it would make this page look
@@ -29,7 +29,7 @@ const DOC_SECTIONS = PAGES.filter((s) => s.items.every((slug) => slug.startsWith
 ---
 
 <Page
-  title="Docs"
+  title={routeTitle("Docs")}
   description="Documentation for f: the uck contract, configuration, credentials, skills, extensions, updating, and the built-in commands."
   slug="docs/index"
   url="/docs/"

@@ -22,7 +22,7 @@
  */
 import Page from "../layouts/Page.astro";
 import UckRegistry from "../components/UckRegistry.astro";
-import { allTitles, urlFor } from "../nav";
+import { allTitles, routeTitle, urlFor } from "../nav";
 
 const TITLE = "Ucks";
 const SUMMARY =
@@ -44,7 +44,7 @@ const titles = allTitles([]);
 ---
 
 <Page
-  title={TITLE}
+  title={routeTitle(TITLE)}
   description={SUMMARY}
   slug="ucks"
   url={urlFor("ucks")}

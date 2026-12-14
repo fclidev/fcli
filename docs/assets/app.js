@@ -89,6 +89,7 @@ if (tocLinks.length && "IntersectionObserver" in window) {
 }
 
 // Search: one fetch of search.json, then a naive scored match per keystroke.
+// Pages without an h1 as the article's first child get no search box.
 const searchBox = document.querySelector("article > h1");
 if (searchBox) {
   const index = { pages: null };
@@ -131,11 +132,7 @@ if (searchBox) {
   mount.className = "search";
   mount.innerHTML = `<input type="search" placeholder="Search the docs…" aria-label="Search the docs">
 <div id="search-results" aria-live="polite"></div>`;
-  // A page with a hero has its title up there, so its first <h1> is a section
-  // heading and search belongs above everything. Otherwise the h1 is the page
-  // title and search goes straight under it. Keyed on the hero rather than on
-  // .home so any page can grow one. Inserted after the menu button to keep the
-  // toggle the first tab stop.
+  // The menu button stays the first tab stop, hence after it rather than prepended.
   if (root.classList.contains("has-hero")) {
     const main = document.getElementById("main");
     const menu = main.querySelector(".menu");
