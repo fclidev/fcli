@@ -1,6 +1,6 @@
-# fcli.dev — the documentation site
+# fcli.dev - the documentation site
 
-The site at [fcli.dev](https://fcli.dev). Static HTML and CSS on disk — no
+The site at [fcli.dev](https://fcli.dev). Static HTML and CSS on disk - no
 server, no analytics.
 
 This directory is a **separate npm workspace** inside the core repo. It has its
@@ -39,7 +39,7 @@ src/layouts/Page.astro   the shell every page renders through
 src/data/                generated measurement inputs (see scripts/)
 src/integrations/        site-index (search.json, llms.txt), static-assets
 assets/                  style.css, hljs.css, favicon.svg, app.js
-content/                 NOT a page directory — token-measurements.json only
+content/                 NOT a page directory - token-measurements.json only
 check.js                 post-build assertions about the Pages target
 dist/                    build output (gitignored)
 public/                  copied from assets/ by a prebuild hook (gitignored)
@@ -48,7 +48,7 @@ public/                  copied from assets/ by a prebuild hook (gitignored)
 `content/` is a leftover name. It is **not** read by the markdown pipeline,
 which globs `src/content/pages`. The one file in it, `token-measurements.json`,
 is the committed source of every token figure on the site, written by
-`scripts/count-tokens.mjs --snapshot` — see [Measurements](./src/content/pages/docs/measurements.md).
+`scripts/count-tokens.mjs --snapshot` - see [Measurements](./src/content/pages/docs/measurements.md).
 
 `public/` is a build artifact rather than a source: Astro serves files verbatim
 from `public/` and cannot be pointed at `assets/`, which is what git tracks. The
@@ -63,7 +63,7 @@ hooks, and `astro dev` must work on a clean clone with no extra step.
 Pages **artifact**. A push to `main` builds and deploys; a PR builds and checks but
 does not deploy.
 
-**Pages must be in "GitHub Actions" mode, and the workflow enforces it** with
+Pages must be in "GitHub Actions" mode, and the workflow enforces it with
 `actions/configure-pages` in the deploy job. Two ways exist to publish a repository
 and they fight:
 
@@ -74,9 +74,9 @@ and they fight:
 
 In branch mode the Jekyll build overwrites whatever `deploy-pages` publishes, and
 `deploy-pages` still reports success. That is what happened on the first cutover:
-fcli.dev served Jekyll-rendered `docs/README.md` — title `fcli.dev — the
+fcli.dev served Jekyll-rendered `docs/README.md` - title `fcli.dev - the
 documentation site | fcli`, `/install/` and every other page 404, `llms.txt` an HTML
-error page — plus `/build.js` and `/package.json` as public files, because
+error page - plus `/build.js` and `/package.json` as public files, because
 `main:/docs` was also the publishing source and held the generator. This workflow
 was green the whole time.
 
@@ -117,7 +117,7 @@ summary: One line — the sitemap entry, and the meta description unless overrid
 2. Add the slug to `PAGES` in `src/nav.ts`, and a label to `LABELS`. The sidebar is
    explicit on purpose: no directory-order surprise, and the nav is reviewable in a
    diff. A content file that is not in `PAGES` fails the build; so does a `PAGES`
-   entry with no content file — unless it is listed in `ROUTE_PAGES`, for slugs a
+   entry with no content file - unless it is listed in `ROUTE_PAGES`, for slugs a
    `.astro` route renders instead of the markdown collection (`/ucks/`, `/docs/`).
 
    A page that is published but deliberately outside the sidebar goes in
@@ -145,15 +145,15 @@ The build checks **structure**, mechanically:
 
 What is **not** verified anywhere: that prose matches the `f` binary. The command
 reference in `src/content/pages/docs/builtins.md` is written by hand, because `f`
-has no stable machine-readable surface to generate one from — ucks come from a
+has no stable machine-readable surface to generate one from - ucks come from a
 store whose contents differ per machine. Nothing compares `builtins.md` against
 `f`, `f help`, or `f search`, and no build step would notice if `f` renamed a flag
 tomorrow. Treat that page as documentation to be re-read against the binary when
 `f` releases, not as something CI has confirmed.
 
 This README is the cautionary example for exactly that gap. Until the Astro
-rewrite (`d798bdf`), it described the generator it documented — `node build.js`,
-`NAV`, `content/` as the page directory, the `!!!hero` fence — and stayed
+rewrite (`d798bdf`), it described the generator it documented - `node build.js`,
+`NAV`, `content/` as the page directory, the `!!!hero` fence - and stayed
 unusually confident while doing so. If a paragraph here names a file, verify the
 file.
 
@@ -162,7 +162,7 @@ file.
 Prettier is a devDependency and there is **no `format` script** in either this
 directory or the repo root, so nothing formats these files automatically and CI
 does not check formatting. `npm exec prettier --write <file>` is therefore
-destructive to run on a hunch — it reflows prose, and it reflows it differently
+destructive to run on a hunch - it reflows prose, and it reflows it differently
 depending on the file:
 
 - `src/content/pages/index.md` and `examples.md` are listed in `.prettierignore`.

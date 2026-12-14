@@ -26,7 +26,7 @@ measurement of the pre-0.4 binary and is labelled as such in the snapshot.
 ## Tokenizer
 
 Counts come from [`js-tiktoken`](https://www.npmjs.com/package/js-tiktoken)
-(1.0.21) with real `o200k_base` and `cl100k_base` ranks — not `chars/4` or a
+(1.0.21) with real `o200k_base` and `cl100k_base` ranks - not `chars/4` or a
 word count. `o200k_base` is the primary; `cl100k_base` is reported beside it
 because the two disagree:
 
@@ -35,7 +35,7 @@ because the two disagree:
 | command strings, short queries, uck names |     = |      = |
 | descriptions dense with slashes or paths  |  ±1–2 |   ±1–2 |
 
-The disagreement is real and one-sided — the ranks do **not** agree on prose.
+The disagreement is real and one-sided - the ranks do **not** agree on prose.
 Anything quoted to better than ±2 tokens on description text is over-precise.
 Which encoder is right depends on which model is reading it.
 
@@ -71,10 +71,10 @@ added uck has two parts, and only one of them is a name:
 | a name          |               1–2 | `config` = 1, `creds` = 2                      |
 | its grid column | remainder of 4.00 | synthetic store of identical 5-character names |
 
-Marginal cost — 4.00 tokens per uck — is measured directly, on a throwaway store
+Marginal cost - 4.00 tokens per uck - is measured directly, on a throwaway store
 of identical 5-character names, and is flat from 1 name to 32. Marginal and
-average are distinct and both are in the snapshot: on the fresh-install store —
-the 7 ucks `@fcli.dev/ucks` seeds — the grid itself is 16 tokens for 7 names, so
+average are distinct and both are in the snapshot: on the fresh-install store - 
+the 7 ucks `@fcli.dev/ucks` seeds - the grid itself is 16 tokens for 7 names, so
 2.3 per uck, below the marginal floor because real names pack into wider columns
 than the synthetic 5-character probe assumes. The two are not interchangeable,
 and an earlier version of these docs printed the average under a heading that
@@ -91,13 +91,13 @@ Projection above the measured store uses the marginal, which is conservative.
 
 The 7-uck row is the fresh-install store, counted directly. The 24/72/256 rows
 are counted on synthetic stores of identical 5-character names, so they are
-comparable to each other and to the marginal — and **not** to the 7-uck row:
+comparable to each other and to the marginal - and **not** to the 7-uck row:
 real names are longer than `u0001`, so a real 24-uck store costs more than the
 116 in that row.
 
 The "full listing" column is `f`'s pre-names-only output: a description per
 command, every session. At 7 ucks, 154 tokens against 36. Per line that is 6 to
-27 tokens (mean 16.4), set by how long each author wrote the description — so it
+27 tokens (mean 16.4), set by how long each author wrote the description - so it
 grows with the store whether or not the added command is ever used.
 
 ## One definition, quoted in full
@@ -151,7 +151,7 @@ response:
 
 260 tokens. 97 of them are the description sentence; the rest is JSON Schema,
 including an `outputSchema` saying the result is a string. This is the server's
-_largest_ tool — its mean is 174.2 — so the pair below is an upper bound.
+_largest_ tool - its mean is 174.2 - so the pair below is an upper bound.
 
 |                          | `f creds get prod.db` | `read_text_file` |
 | ------------------------ | --------------------: | ---------------: |
@@ -171,7 +171,7 @@ The gap is about a fifth.
 The billed rule is tooltax's, read from `BILLED_FIELDS` in its
 `src/score/serialize.js`, on the argument that the dropped fields never reach a
 model. Both conventions here come from one captured `tools/list` response per
-server, obtained by running that server over stdio — not from a repo README.
+server, obtained by running that server over stdio - not from a repo README.
 
 | Server                                          | Tools | billed | billed/tool | on the wire/tool |
 | ----------------------------------------------- | ----: | -----: | ----------: | ---------------: |
@@ -188,7 +188,7 @@ rather than a method one.
 [tooltax](https://github.com/duskel/tooltax) scores 18 servers, 256 tools,
 77,877 tokens (38.9% of a 200k window if all were installed). Read the dated
 [LEADERBOARD.md](https://github.com/duskel/tooltax/blob/main/LEADERBOARD.md), not
-a README summary — its README reports a different run (20 servers, 290 tools,
+a README summary - its README reports a different run (20 servers, 290 tools,
 73,323 tokens). Totals move between runs.
 
 Per-tool means in that sample run from 77.6 (archived Puppeteer, 7 tools) to 963
@@ -197,13 +197,13 @@ multiplier describes MCP.
 
 Two naming traps in that leaderboard:
 
-- **Archived variants are priced separately.** "GitHub" at 138 is the archived
+- Archived variants are priced separately. "GitHub" at 138 is the archived
   GitHub server (26 tools). "Puppeteer" at 77.6 is likewise archived.
-- **Same product, different server.** "Playwright" is microsoft's, 25 tools,
+- Same product, different server. "Playwright" is microsoft's, 25 tools,
   151.7. "Playwright (ExecuteAutomation)" is a different package, 33 tools, 89.6.
 
 [mcp-turnstile](https://github.com/singhpratech/mcp-turnstile/blob/main/report/BENCHMARK.md)
-measures the same cost as tool count scales — 24 tools at 11,213 tokens, 72 tools
+measures the same cost as tool count scales - 24 tools at 11,213 tokens, 72 tools
 at 33,709, i.e. 467–468 tokens/tool at both sizes, 16.9% of a 200k window before
 the first user message.
 
@@ -212,13 +212,17 @@ the first user message.
 The token figures above count what is **in the request body**. They do not count
 what the model re-processes, and the two diverge under prefix caching.
 
-**What caching removes: reprocessing.** Prompt caching is a prefix match on exact
+### What caching removes: reprocessing
+
+Prompt caching is a prefix match on exact
 bytes. The tool definitions are the first block rendered (before system and
 messages), so a stable tool list is a stable prefix: it is tokenized into the
 model once, and a later request repeating those bytes skips the recompute. Anthropic
 documents this as _"reducing processing time and costs."_
 
-**What caching does not remove: presence.** The API is stateless, so the tool list
+### What caching does not remove: presence
+
+The API is stateless, so the tool list
 is in the body of every request regardless; the model only knows a tool exists
 because it is in the tokens it is being fed. Caching discounts the **rate**, not
 the presence, and does not free context window:
@@ -232,17 +236,21 @@ the presence, and does not free context window:
 The discounts differ by model and era (OpenAI's original launch was 50%); quote
 the figure for the model you are actually billing against, not a single number.
 
-**When caching stops applying.** The match is on exact bytes; one tool added,
+### When caching stops applying
+
+The match is on exact bytes; one tool added,
 removed, or reworded invalidates the prefix from that point on, and the request
 reverts to full price. A server whose tool surface drifts between requests is the
 uncached column on [Home](/), which is why the two are shown side by side there
 rather than one number with a footnote.
 
-**What still holds with or without caching.** The context-window occupancy
+### What still holds with or without caching
+
+The context-window occupancy
 (77.6–963 tokens per tool; 56 tools at 16.9% of 200k) is a property of the body,
 not the rate, so it is unaffected by caching. And `f` never serializes a
 definition into the body, so it has nothing to cache, nothing to invalidate, and
-nothing occupying the window between invocations — the argument does not depend
+nothing occupying the window between invocations - the argument does not depend
 on the discount being favorable.
 
 ## What is not measured
@@ -253,7 +261,7 @@ on the discount being favorable.
 - `f`'s own numbers are one store on one machine: the fresh-install store, i.e.
   `@fcli.dev/ucks` 0.4.1 with nothing else configured. An earlier snapshot
   measured a store that also carried a personal bucket, and its figures could not
-  be reproduced once that bucket gained ucks — which is why the store is now the
+  be reproduced once that bucket gained ucks - which is why the store is now the
   reproducible one. A different set of ucks changes the index size, which is why
   cost is published per uck and per store size rather than as one total.
 - Token figures date. The two servers re-measured above came out 20% above a

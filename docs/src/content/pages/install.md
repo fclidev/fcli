@@ -24,7 +24,7 @@ has been populated. `f v` prints the same string once the default ucks are
 installed.
 
 The npm package is `@fcli.dev/f`; the binary it installs is `f`. The published
-package trails the source repo by a release — `f --version` tells you which build
+package trails the source repo by a release - `f --version` tells you which build
 you actually have.
 
 ## Git install (dev)
@@ -50,8 +50,8 @@ On first run, `f` seeds `~/.f/f.config.json` with the
 [`@fcli.dev/ucks`](https://www.npmjs.com/package/@fcli.dev/ucks) npm package as
 its only source, installs it into the store (`~/.f/ucks/ucks/`), and registers
 the ucks it contains. The package is the published build of the
-[fcli-ucks](https://github.com/fclidev/fcli-ucks) repo — same ucks, delivered
+[fcli-ucks](https://github.com/fclidev/fcli-ucks) repo - same ucks, delivered
 as a versioned npm package instead of a git clone. Override the default source
 with the `F_UCKS_REPO` environment variable before the first run (a git URL
-still works — the clone flow is unchanged). See [Builtins](/docs/builtins/) for what
+still works - the clone flow is unchanged). See [Builtins](/docs/builtins/) for what
 you get and [Config](/docs/config/) for the full picture.

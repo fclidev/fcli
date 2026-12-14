@@ -1,6 +1,6 @@
 ---
 title: Builtins
-summary: Every uck that ships with f — config, creds, providers, search, skills, uck, v — plus the core builtins help and up.
+summary: Every uck that ships with f - config, creds, providers, search, skills, uck, v - plus the core builtins help and up.
 ---
 
 # Builtins
@@ -21,20 +21,20 @@ f
 ```
 
 ```text
-f v<version>
+f v — <version>
 
 config     creds      providers    search       skills       uck          v
 
 f <uck> --help | f search <query>
 ```
 
-Names only. A name-plus-description listing grows with the store — measured at
-154 tokens for the 7 ucks of a fresh install against 36 for names alone — so it
+Names only. A name-plus-description listing grows with the store - measured at
+154 tokens for the 7 ucks of a fresh install against 36 for names alone - so it
 is not the default surface. Read one description with `f <uck> --help`, or get a filtered set with
-`f search <query>` — see [Core builtins](#core-builtins).
+`f search <query>` - see [Core builtins](#core-builtins).
 
 `help` and `up` are not in that list: they are special-cased in core rather
-than ucks in the store — see [Core builtins](#core-builtins).
+than ucks in the store - see [Core builtins](#core-builtins).
 
 ## v
 
@@ -42,7 +42,7 @@ than ucks in the store — see [Core builtins](#core-builtins).
 f v          # 0.4.0
 ```
 
-Prints f's own version — the version of the `f` binary, not of the ucks.
+Prints f's own version - the version of the `f` binary, not of the ucks.
 
 `f --version` and `f -V` print the same string, and they are handled in core
 rather than by this uck:
@@ -52,7 +52,7 @@ f --version
 f -V
 ```
 
-That matters on a machine where the store has not been populated yet — `f v` is
+That matters on a machine where the store has not been populated yet - `f v` is
 a uck, so it needs the store, while `f --version` answers on a bare install. See
 [Core builtins](#core-builtins).
 
@@ -104,11 +104,11 @@ terminal sees the open request (`waiters`) and answers it (`fill`). See
 `s`/`m`/`h`/`d`/`w` (`45m`, `2h`, `1d6h30m`).
 
 Other ucks reach the same store through the exported `credsApi` (`get` / `set`
-/ `ls` / `unlock` / `lock` / `status` / `wait`) — which is how a uck like a
+/ `ls` / `unlock` / `lock` / `status` / `wait`) - which is how a uck like a
 Forgejo client can block on a token instead of failing when the token is
 missing.
 
-On a **local miss** `get` consults credential providers — see
+On a **local miss** `get` consults credential providers - see
 [providers](#providers) and [Credentials](/docs/credentials/).
 
 ## providers
@@ -131,21 +131,21 @@ ok        1 provider(s)
   myprov: ready — fake provider
 ```
 
-With none — the state on a fresh install, since no default uck is a provider —
-the output is `(no credential providers — a uck exports 'credentialProvider')`
+With none - the state on a fresh install, since no default uck is a provider - 
+the output is `(no credential providers - a uck exports 'credentialProvider')`
 and the exit code is still 0. `f creds status` prints the same readiness lines.
 
 Discovery imports every installed uck and reads the export; nothing
-provider-owned runs until a name is looked up. The interface — `resolve`, the
+provider-owned runs until a name is looked up. The interface - `resolve`, the
 optional `has` / `status` / `mirrorTtlSec`, and the rule that a provider
-**throws** rather than returns `null` when it is broken — is normative in
+**throws** rather than returns `null` when it is broken - is normative in
 section 5 of `CONTRACT.md` in the
 [fcli-ucks](https://github.com/fclidev/fcli-ucks) repo. What `f creds` does with
 it is on [Credentials](/docs/credentials/).
 
 ## skills
 
-Skills are named pointers to local markdown files — instructions an LLM pulls
+Skills are named pointers to local markdown files - instructions an LLM pulls
 into context on demand rather than holding it in every prompt up front.
 
 ```sh
@@ -159,7 +159,7 @@ f skills rm <name>           # remove a skill
 
 `-g` targets the global config, same rule as `config`. First install seeds a
 `default` skill pointing at the `default.md` that ships inside the skills uck
-— that file is f's own usage guide. See [Skills](/docs/skills/).
+- that file is f's own usage guide. See [Skills](/docs/skills/).
 
 ## uck
 
@@ -181,7 +181,7 @@ f uck push greet ls -r mine                # only these ucks
 
 `new` writes a contract-compliant `index.js` + `package.json` pair into a bucket.
 The name must be lowercase alphanumerics and dashes. With no `--bucket` it picks
-the first bucket that is a git clone — a real repo to commit to — and if none
+the first bucket that is a git clone - a real repo to commit to - and if none
 is, it stops and asks for `--bucket` rather than guessing.
 
 `check` validates uck dirs against CONTRACT.md. Its default scope is **git-clone
@@ -189,7 +189,7 @@ buckets only**, so on a store of plain installs with no `--all` it finds nothing
 prints `check found no uck dirs` to stderr and exits 1. That is the scope rule,
 not a broken command: pass `--all` (or `-a`) to include the rest.
 
-`push` rebases by default — it fetches, applies the store's changes as a commit,
+`push` rebases by default - it fetches, applies the store's changes as a commit,
 and rebases them onto the remote, which keeps history linear. `--no-rebase` takes
 the simpler fast-forward-only path instead (fresh clone, store overwrites, push);
 `--rebase` forces the default. Neither path ever passes `--force` to `git`, and
@@ -208,20 +208,20 @@ they work even with an empty store:
 
 `f help`, `f --help`, `f -h`, and bare `f` are the same thing. All three are
 handled before the uck registry is consulted, so they answer even with an empty
-store — which is exactly why they are core and not ucks. `f up` is the
-only routine run that touches the network — see [Update](/docs/update/).
+store - which is exactly why they are core and not ucks. `f up` is the
+only routine run that touches the network - see [Update](/docs/update/).
 
 `f search` is **not** in that table: it is an ordinary uck in the default bundle,
 not core code. Ranking is the part of discovery most likely to need tuning, and a
 uck ships without an f release. Unlike `help` and `up` it has nothing to answer
 with on an empty store, so it does not need core's guarantee. Matching is by
-substring and word prefix, so it is predictable rather than fuzzy — a typo does
+substring and word prefix, so it is predictable rather than fuzzy - a typo does
 not match. See [fcli-ucks](https://github.com/fclidev/fcli-ucks).
 
 ## Where they live
 
 The seven ucks above are ucks like any other: plain `index.js` files in a repo
 you could fork, not code compiled into the binary. What makes them builtin is
-that they arrive automatically — the first install seeds that repo into the
+that they arrive automatically - the first install seeds that repo into the
 global config. Adding your own ucks is the same mechanism pointed at a
 different source: see [Ucks](/docs/ucks/) and [Config](/docs/config/).

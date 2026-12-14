@@ -94,12 +94,7 @@ const canonical = new URL(url, SITE).href;
     <meta name="twitter:image" content={ogImage} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <!-- One stylesheet, not two. The old site shipped style.css + hljs.css; hljs.css
-         carried eleven .hljs-* rules that matched nothing, because the old generator
-         emitted no token spans. Shiki colours tokens with inline styles, so there is
-         nothing for a second sheet to own. Root-absolute rather than relative because
-         these pages live at / and /foo/ alike, and a relative href would ask for
-         /foo/style.css. -->
+    <!-- Root-absolute: these pages are served at / and /foo/ alike. -->
     <link rel="stylesheet" href="/style.css" />
     <script src="/app.js" defer></script>
   </head>
@@ -108,21 +103,12 @@ const canonical = new URL(url, SITE).href;
       home ? "home" : "doc",
       hasToc && "has-toc",
       hero && "has-hero",
-      // style.css lays the page out as a grid with a named `side` column. That column
-      // only exists when the sidebar does, so the class that collapses it travels with
-      // the element rather than being a separate decision someone has to keep in sync.
+      // The `side` grid column in style.css exists only with a sidebar.
       isDocs && "has-sidebar",
     ]}
   >
     <a class="skip" href="#main">Skip to content</a>
     <Topbar current={slug} />
-    <!-- The grid lives here, not on <body>. It used to be body, whose children were
-         exactly .skip / .sidebar / main / aside -- but the topbar must span the full
-         viewport width, and as a grid child of body it would be auto-placed into the
-         `side` track and push the reading column one track right. Keeping body a plain
-         block column and moving the grid down one level leaves every existing selector
-         (.sidebar, main, body > aside) working unchanged, because the elements they name
-         are still siblings at the same depth relative to each other. -->
     <div class="page">
       {isDocs && <Sidebar current={slug} titles={titles} />}
       <main id="main">

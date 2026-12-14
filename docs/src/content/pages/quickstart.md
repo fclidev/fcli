@@ -32,7 +32,7 @@ and installs it into the store. The defaults are:
 | `f skills`    | manage skill files (markdown, read on demand)       |
 | `f uck`       | push store ucks to a git repo                       |
 
-`up` and `help` are core builtins — special-cased in core before the uck
+`up` and `help` are core builtins - special-cased in core before the uck
 registry is read, so they work even with an empty store. `help` is the no-arg
 behavior; `up` re-fetches every configured source (see
 [Update](/docs/update/)). Each builtin's subcommands are listed on the

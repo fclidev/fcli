@@ -50,12 +50,6 @@ import { allTitles, LABELS, PAGES, UNLINKED_PAGES, urlFor } from "../nav";
     Everything the site publishes:
   </p>
 
-  <!-- Derived from PAGES plus the off-sidebar pages, rather than typed out. A
-     hand-written copy would not fail anything when a page moved; it would keep pointing
-     at the URL that now 404s, which is the failure this page exists to soften. The
-     UNLINKED_PAGES entries are included because they are exactly the pages a visitor
-     here may be looking for: /ucks/ changed meaning in the same release that moved eight
-     other URLs, and it is not in the sidebar to fall back on. -->
   <ul>
     {[...PAGES.flatMap((s) => s.items), ...UNLINKED_PAGES.map((p) => p.slug)].map(
       (slug) => (

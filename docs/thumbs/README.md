@@ -44,7 +44,7 @@ from the one recorded in `SHA256SUMS`.
 This is the single easiest way to get a wrong result silently.
 
 The favicon's stack is `ui-monospace, monospace`. Each renderer resolves
-`ui-monospace` differently — librsvg lands on a narrow face where the glyph is
+`ui-monospace` differently - librsvg lands on a narrow face where the glyph is
 0.20 of the tile width, Chromium on Noto Sans Mono where it is 0.32. Both
 "succeed"; the marks are visibly different shapes. `render_all.sh` and
 `check_glyph.py` therefore both drive headless Chromium, which is what fcli.dev
@@ -70,7 +70,7 @@ recoloured accent, off-centre glyph. If it ever prints `NOT CAUGHT`, the check
 has gone blind to that failure mode.
 
 That last case is load-bearing history. The check originally verified geometry
-only, and a recoloured glyph has a byte-identical ink box — it passed. `compare()`
+only, and a recoloured glyph has a byte-identical ink box - it passed. `compare()`
 now inspects the peak pixel too.
 
 ## Layout is measured from pixels, not estimated
@@ -82,18 +82,18 @@ canvas (`_ink_box_of`).
 Font tables are unusable for this. `hmtx` reports a 0.600em advance for *both*
 weights of Noto Sans Mono, but the bold `f`'s ink is only 0.510em, and sans `c`
 ink begins 0.048em inside its own advance. Placing `cli` at the `f`'s ink edge
-instead of advancing a full mono cell overlapped the two `<text>` runs by 43px —
+instead of advancing a full mono cell overlapped the two `<text>` runs by 43px - 
 undetectable in the SVG source, and the glyph metrics were all "correct".
 
 Two related traps, both hit while building this:
 
-- **Escape quotes in SVG attributes.** The CSS stack contains `"SF Mono"` etc.
+- Escape quotes in SVG attributes. The CSS stack contains `"SF Mono"` etc.
   Interpolated raw into `font-family="…"` the first inner quote closes the
   attribute, so Chromium sees `font-family="ui-monospace, "`, falls back to
   proportional sans, and renders an `f` a third too narrow. The site's own
-  `style.css` is fine — CSS permits double quotes in a property value. Hence the
+  `style.css` is fine - CSS permits double quotes in a property value. Hence the
   `&quot;` escaping and a guard in `generate.py`.
-- **Centre on ink, not on font size.** `.brand` at 1.35rem is *larger* than the
+- Centre on ink, not on font size. `.brand` at 1.35rem is *larger* than the
   tile it sits beside, so centring the block with `h/2 - tag_fs*0.7` pushed the
   wordmark flush to the top edge (margin 0) and left the square at 170px above
   against 298px below. Vertical centring now measures the rendered ink box and
@@ -101,12 +101,12 @@ Two related traps, both hit while building this:
 
 ## Two quirks of the original that are reproduced on purpose
 
-- **The glyph is not centred.** `text-anchor="middle"` centres the 0.6em
+- The glyph is not centred. `text-anchor="middle"` centres the 0.6em
   *advance* on `x=32`, but the bold `f`'s ink is 0.51em sitting 0.068em inside
   that cell, so the ink lands ~0.9 units right of the tile centre. The thumbnails
   inherit this rather than "fixing" it, so they sit flush with fcli.dev. Centring
   the ink would be a visible difference from the site.
-- **The tile is invisible.** Its fill is `#14171a`, which is both `--bg` and
+- The tile is invisible. Its fill is `#14171a`, which is both `--bg` and
   `--code-bg`. On a banner of the same colour only the `f` reads. That matches
   the site exactly; a visible tile means deliberately changing the background.
 

@@ -5,7 +5,7 @@ summary: A skill is a named pointer to a local markdown file. Skills load into a
 
 # Skills
 
-A **skill** is a named pointer to a local markdown file — a chunk of
+A **skill** is a named pointer to a local markdown file - a chunk of
 instructions you read into context when it is relevant, rather than holding
 it up front in every prompt.
 
@@ -17,7 +17,7 @@ it up front in every prompt.
 ```
 
 The skill _is_ the `.md` file; the config entry only names it. There is no
-format, no frontmatter, no schema — write prose, read it with `f skills show`.
+format, no frontmatter, no schema - write prose, read it with `f skills show`.
 
 ## Managing skills
 
@@ -33,7 +33,7 @@ f skills rm <name>           # remove a skill
 Targeting matches the `config` uck: the project `f.config.json` by default,
 `-g` for the global `~/.f/f.config.json`.
 
-`search` ranks your configured skills by relevance to the query — names and
+`search` ranks your configured skills by relevance to the query - names and
 file contents. It is local and offline: it searches what you have, it does not
 reach the network.
 
@@ -41,9 +41,9 @@ reach the network.
 
 Two places, merged by name:
 
-1. **Config** — entries in the `skills` array, the ones `f skills add` /
+1. Config: entries in the `skills` array, the ones `f skills add` /
    `f skills rm` manage. A `path` points at a local `.md`.
-2. **Uck-exported** — any uck can export `skills` alongside `register`:
+2. Uck-exported: any uck can export `skills` alongside `register`:
 
 ```js
 export function register(ctx) {
@@ -74,17 +74,17 @@ it:
 f skills
 ```
 
-It is f's own usage guide — how to run ucks, how to write one, when to write
+It is f's own usage guide - how to run ucks, how to write one, when to write
 one. It is the model for what skills are for: `f skills` (no op) is the entry
 point an LLM reads first, and everything else is one `show` away.
 
 ## Skills vs. ucks
 
-A uck is _behavior_ — `f <name>` does the thing. A skill is _knowledge_ — a
+A uck is _behavior_ - `f <name>` does the thing. A skill is _knowledge_ - a
 document that tells you (or the model) how to do the thing. They compose: a
 uck can ship the skill that explains it, which is exactly what the `skills` uck
 does with `default.md`.
 
-Ucks and skills are configured the same way — a source in `f.config.json`,
-installed into `~/.f/ucks/` — so shipping a uck and its documentation together
+Ucks and skills are configured the same way - a source in `f.config.json`,
+installed into `~/.f/ucks/` - so shipping a uck and its documentation together
 is one commit in one repo. See [Ucks](/docs/ucks/).

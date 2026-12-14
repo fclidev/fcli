@@ -51,6 +51,25 @@ if (existsSync(join(DIST, "CNAME"))) {
     fail(`dist/CNAME is "${domain}", expected ${new URL(SITE).hostname}`);
 }
 
+// A design-rationale comment belongs in a PR body: it explains why the code was written
+// this way, usually against what it used to be. Astro copies template comments into
+// every page that renders them, so one in a layout ships site-wide and any reader can
+// see it in view-source. A short operational note is fine; sentence-like prose past
+// RATIONALE_MAX is not. A page that lost its frontmatter block is already unshippable
+// (the build fails with InvalidContentEntryDataError), so this does not re-check that.
+const RATIONALE_MAX = 120;
+const GENERATED_COMMENT = /^(?:astro|vite|prerender|shiki|generator:|eslint|@preserve|!|[#~])/i;
+
+function isRationale(body) {
+  if (!body || GENERATED_COMMENT.test(body) || body.length <= RATIONALE_MAX) return false;
+  const words = body.split(/\s+/).filter(Boolean);
+  // Mostly real words, and either terminal punctuation or a clause, so a glyph rule
+  // (--------), a path list or a data dump does not read as an essay.
+  const prose = words.filter((w) => /[a-z]{3,}/i.test(w) && !/^[<./\\#\-_|:]+/.test(w)).length;
+  const sentence = /[.!?]\s*$/.test(body) || /,\s+/.test(body);
+  return sentence && prose >= 12 && prose / words.length > 0.6;
+}
+
 const htmlFiles = [];
 // The error page is a real HTML file and gets the same head/asset checks as every page,
 // but it is deliberately absent from search.json and llms.txt, so it is counted apart.
@@ -85,6 +104,12 @@ for (const file of htmlFiles) {
     fail(`${url}: empty meta description`);
   if (!/<meta property="og:description" content="[^"]+"/.test(html))
     fail(`${url}: empty og:description`);
+
+  for (const m of html.matchAll(/<!--[\s\S]*?-->/g)) {
+    const body = m[0].slice(4, -3).trim();
+    if (isRationale(body))
+      fail(`${url}: ships a design-rationale comment (${body.length} chars): ${body.split("\n")[0].slice(0, 72)}`);
+  }
 
   // og:image is not an <a href>, so the link checker never inspects it. A card pointing
   // at a missing file is a blank share with no error anywhere.

@@ -8,9 +8,9 @@ summary: "f.config.json lists uck sources and skills. Two levels merge: global a
 `f.config.json` lists where ucks come from and which skills are available.
 Two levels are merged:
 
-- **Global** `~/.f/f.config.json` — the defaults baseline (seeded on first
+- **Global** `~/.f/f.config.json`: the defaults baseline (seeded on first
   install).
-- **Project** `f.config.json` (nearest from cwd, up to six directories) — adds
+- **Project** `f.config.json` (nearest from cwd, up to six directories): adds
   more on top.
 
 ```json
@@ -26,31 +26,31 @@ Two levels are merged:
 
 Only `ucks` is read by core: it is the list of sources. `skills` is read by the
 `skills` uck, and anything else you put in the file is left alone for other
-ucks to use — the config is a shared JSON document, not a fixed schema.
+ucks to use - the config is a shared JSON document, not a fixed schema.
 
 ## Uck sources
 
 A source can be:
 
-- **An npm package** — `@scope/name` (optionally `@scope/name#<version>` to
+- **An npm package**: `@scope/name` (optionally `@scope/name#<version>` to
   pin). `f` downloads the tarball with `npm pack` and installs it as a store
   bucket; the package's `dist/` uck directories are loaded directly, so no
   surrounding `npm i` is needed. The seeded default (`@fcli.dev/ucks`) is this.
-- **A repo** — a git URL (`https://`, `ssh://`, `git+https://`), `github:user/repo`
+- **A repo**: a git URL (`https://`, `ssh://`, `git+https://`), `github:user/repo`
   or `git@host:user/repo`. It is cloned into the store and expands to every uck
   directory inside it, at any depth.
-- **A local path** — `./my-uck` or `/abs/path`: one uck, or a directory of
+- **A local path**: `./my-uck` or `/abs/path`: one uck, or a directory of
   them.
-- **An object** — `{ "source": "…", "ref": "branch", "name": "bucket" }`.
+- **An object**: `{ "source": "…", "ref": "branch", "name": "bucket" }`.
   `ref` is a git branch/tag (git sources only); `name` forces the bucket name.
 
 Object fields:
 
-- `ref` — branch or tag to check out (git sources).
-- `name` — the store bucket. Defaults to the repo/path basename; set it when
+- `ref` - branch or tag to check out (git sources).
+- `name` - the store bucket. Defaults to the repo/path basename; set it when
   two sources would otherwise collide, or when you want a stable name that
   isn't the repo's.
-- `only` / `except` — subset filters, below.
+- `only` / `except` - subset filters, below.
 
 Each source becomes a bucket under `~/.f/ucks/`. A git bucket is the clone of
 that repo; a local bucket is a copy. See [Ucks](/docs/ucks/) for the store.
@@ -68,12 +68,12 @@ A repo source can be filtered to install only some of its ucks:
 }
 ```
 
-- `only: [...]` — install just these uck names (whitelist).
-- `except: [...]` — install everything except these (blacklist).
+- `only: [...]` - install just these uck names (whitelist).
+- `except: [...]` - install everything except these (blacklist).
 - If both are given, **`only` wins**.
 - Sources are **independent**: each installs whatever its own filter allows.
   You can point two entries at the same repo with different subsets and get
-  the union — or pin a curated set with `only`.
+  the union - or pin a curated set with `only`.
 
 ### Skills
 
@@ -89,7 +89,7 @@ need no entry at all. See [Skills](/docs/skills/).
 ## f config
 
 The `f config` uck edits `f.config.json` with JSONPath. It targets the
-**project** config by default — creating one in cwd if none exists; `-g` for
+project config by default - creating one in cwd if none exists; `-g` for
 the global one.
 
 ```sh

@@ -29,19 +29,19 @@ Durations (`--ttl`, `--timeout`) are a plain number of seconds or a length with
 
 ## How it works
 
-- **Unlock** spawns a background daemon that derives the key once and holds it
-  **in memory** — the passkey never touches disk and there is no key file.
-  The daemon serves ops over a unix socket (`~/.f/.creds.sock`) and
-  **auto-exits after the TTL** (default 10 min), zeroizing the key.
-- **Wrong passkey** fails loudly: AES-GCM authentication rejects the data
+- Unlock spawns a background daemon that derives the key once and holds it in
+  memory: the passkey never touches disk and there is no key file. The daemon
+  serves ops over a unix socket (`~/.f/.creds.sock`) and auto-exits after the
+  TTL (default 10 min), zeroizing the key.
+- A wrong passkey fails loudly: AES-GCM authentication rejects the data
   ("unable to authenticate data") rather than returning garbled plaintext.
-- **Lock** (or TTL expiry) kills the daemon and removes the socket; the
-  encrypted store on disk is untouched.
+- Lock, or TTL expiry, kills the daemon and removes the socket; the encrypted
+  store on disk is untouched.
 
 ## Reading and writing values
 
 `f creds get` **redacts by default**. Without `--secrets` the value is not
-printed, only `[redacted — pass --secrets to reveal]`, so a `get` in a log, a
+printed, only `[redacted - pass --secrets to reveal]`, so a `get` in a log, a
 transcript or an agent trace leaks nothing. `request` is the same: it confirms
 the cred arrived and stays silent unless you pass `--secrets`.
 
@@ -53,7 +53,7 @@ f creds get prod.db --source        # value + `f: source: local:prod.db` on stde
 
 `set` prefers a pipe over `argv`: with no value argument (or with `-`) it reads
 stdin, and on a terminal it prompts without echoing. Passing a secret as a word
-on the command line works, and `f` says so — anything in `argv` is readable from
+on the command line works, and `f` says so - anything in `argv` is readable from
 `ps` for the life of the process:
 
 ```sh
@@ -64,12 +64,12 @@ f creds set prod.db 'postgres://…'  # works, with a note about `ps`
 
 Names are opaque strings. Two prefixes are **reserved**: `mirror:` (provider
 mirrors, below) and `file:` (packed files, below). `f creds set 'mirror:x' v` is
-refused — mirrors belong to their provider, not to you.
+refused - mirrors belong to their provider, not to you.
 
 ## Provider fall-through
 
-`f creds get` reads the local box first. On a **miss** it asks every registered
-**credential provider** — see [Providers](#providers) — and mirrors a hit into
+`f creds get` reads the local box first. On a miss it asks every registered credential
+provider (see [Providers](#providers)) and mirrors a hit into
 the box as `mirror:<name>` under a TTL, so later reads are offline, fast, and
 survive the provider being unreachable.
 
@@ -85,7 +85,7 @@ f creds forget github.com      # drop that mirror + its cached miss; no args = a
 
 Because a mirror is a real copy of a secret, `f creds rm mirror:<name>` is a
 real deletion. `f creds rm <name>` where only a mirror exists drops the local
-copy and tells you the provider still answers for that name — the next `get`
+copy and tells you the provider still answers for that name - the next `get`
 re-mirrors it. To stop a name resolving, remove it at the source.
 
 ### Flags on `get`
@@ -115,7 +115,7 @@ works alongside it, and a local hit reports `f: source: local:<name>`.
 A name no provider knows is cached briefly (300s) so one typo does not hammer a
 server on every invocation. `--no-cache` resets one name; `f creds forget`
 clears them. The cache lives in `~/.f/.creds-cache.json` (plaintext at rest,
-mode `0600`) as `miss:<name>` entries, next to `src:<name>` provenance — those
+mode `0600`) as `miss:<name>` entries, next to `src:<name>` provenance - those
 are **not** box keys, so `f creds ls` never shows them and `f creds rm` cannot
 clear them.
 
@@ -143,7 +143,7 @@ f providers            # one row per provider: myprov  uck:myprov  mirrorTtl:360
 f providers --dump     # the discovery payload `f creds` actually reads (--json is the same)
 ```
 
-On a fresh install there are none — no default uck is a provider — and the
+On a fresh install there are none - no default uck is a provider - and the
 output says so with exit code 0.
 
 The interface, normative in section 5 of `CONTRACT.md` in the
@@ -168,9 +168,9 @@ contract:
 | `null` / `undefined` / `""`    | "this name is not mine" | the next provider, then `no such cred: <name>` |
 | **throws**                     | availability failure | the error, verbatim, exit non-zero                |
 
-**Returning `null` for a failure is the cardinal sin**: an unreachable vault
+Returning `null` for a failure is the cardinal sin: an unreachable vault
 reads as "you have no such credential". Throwing is how a provider says
-*broken* rather than *absent* — verified against a provider that throws:
+*broken* rather than *absent* - verified against a provider that throws:
 
 ```text
 f: provider 'myprov' failed: … myprov is offline     # exit 1
@@ -178,17 +178,17 @@ f: provider 'myprov' failed: … myprov is offline     # exit 1
 
 `has(name)` is a trap. If it answers false, `resolve` is never called **and that
 answer is cached**. Implement it only if it can answer offline; not implementing
-it is always safe. `status()` feeds `f creds status` and `f providers` — report
+it is always safe. `status()` feeds `f creds status` and `f providers` - report
 readiness, not ownership.
 
 Discovery imports every installed uck and reads the **module-level**
-`credentialProvider` export — putting it on the object returned by `register()`
+`credentialProvider` export - putting it on the object returned by `register()`
 is not enough, and nothing provider-owned runs until a name is looked up. For a
 provider whose `index.js` is also its CLI entry, creds reaches it as a child
 process (`node <uck>/index.js resolve <name> | has <name> | status`), so a
 provider must be side-effect free at module scope, must never prompt (throw
 instead), and must pass `F_CREDS_NO_PROVIDER=1` through when it shells out to
-`f` — that is the recursion guard. Because the probe is a child process, a
+`f` - that is the recursion guard. Because the probe is a child process, a
 provider may not import a sibling bucket's shared code; dependencies belong in
 its own `package.json`.
 
@@ -214,17 +214,17 @@ f creds files rm ./kubeconfig.yaml                  # drop one entry + its manif
 ## Crossing terminals
 
 `request`, `waiters` and `fill` exist because a uck often needs a credential
-the current session does not have — a token for a Forgejo instance, a registry
+the current session does not have - a token for a Forgejo instance, a registry
 password. Rather than fail, the uck blocks:
 
-Terminal A — a uck (or you) needs a cred it does not have:
+Terminal A - a uck (or you) needs a cred it does not have:
 
 ```sh
 f creds get my.forge.example.com      # not set yet
 f creds request my.forge.example.com  # blocks until someone sets it (default 300s)
 ```
 
-Terminal B — the human, seeing what is outstanding:
+Terminal B - the human, seeing what is outstanding:
 
 ```sh
 f creds waiters                      # name + who is waiting
@@ -239,7 +239,7 @@ register themselves in `~/.f/.creds-waiters.json`, which is what makes them
 visible from another terminal.
 
 - Other ucks can drive it via the exported `credsApi` (`get` / `set` / `ls` /
-  `unlock` / `lock` / `status` / `wait`), which takes the same names — so a
+  `unlock` / `lock` / `status` / `wait`), which takes the same names - so a
   uck that needs a token can block on it the same way `f creds request` does.
 
 ## Where these rules come from
@@ -247,7 +247,7 @@ visible from another terminal.
 `CONTRACT.md` in the [fcli-ucks](https://github.com/fclidev/fcli-ucks) repo,
 section 5, is the **normative** text for the provider interface;
 `creds/README.md` in the same repo is the operational doc that mirrors it. Where
-they disagree this page follows CONTRACT.md and the built binary — and they do
+they disagree this page follows CONTRACT.md and the built binary - and they do
 disagree: the README calls the store `~/.f/.creds.box` and a `files list`
 subcommand, while `creds/index.js` writes `~/.f/f.creds.enc` and the subcommand
 is `files ls`, and the README lists `import`/`export` commands this build's
