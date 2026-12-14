@@ -1,10 +1,11 @@
 ---
 /**
  * The single page shell. Class names and element order are load-bearing:
- * assets/app.js queries `article > h1`, `.menu`, `.toc a`, `[data-copy]` and
- * `.sidebar a[href]`, and toggles `has-copy` / `has-menu` / `nav-open` on <html>
- * and `current` on toc links. Rename a class here and the search box, the copy
- * buttons and the mobile menu all stop working with no build error.
+ * assets/app.js mounts search in `main#main`, and queries `.menu`, `.toc a`,
+ * `[data-copy]` and `.sidebar a[href]`, and toggles `has-copy` / `has-menu` /
+ * `nav-open` on <html> and `current` on toc links. Rename a class here and the
+ * search box, the copy buttons and the mobile menu all stop working with no build
+ * error. check.js fails the build when a built page loses the search mount.
  *
  * assets/ are referenced with absolute root paths rather than Astro's asset
  * pipeline. Two reasons. (1) app.js resolves search.json relative to the page, so
@@ -100,6 +101,7 @@ const canonical = new URL(url, SITE).href;
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- Root-absolute: these pages are served at / and /foo/ alike. -->
     <link rel="stylesheet" href="/style.css" />
+    <script src="/search.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body

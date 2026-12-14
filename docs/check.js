@@ -71,6 +71,14 @@ function isRationale(body) {
 }
 
 const htmlFiles = [];
+// The input is mounted at runtime, so no built page contains it. What dist/ can lose is
+// the mount: the container, and the button the box must follow to keep it the first tab
+// stop.
+const SEARCH_MOUNT = /<main id="main"[^>]*>\s*<button[^>]*class="menu"/;
+// assets/search.js is loaded as a classic script, so `export` there is a SyntaxError that
+// kills the file silently and takes search with it, build green.
+const ESM_IN_CLASSIC_SCRIPT = /(^|[\s;])export\s/;
+
 // The error page is a real HTML file and gets the same head/asset checks as every page,
 // but it is deliberately absent from search.json and llms.txt, so it is counted apart.
 const ERROR_PAGE = "404.html";
@@ -90,6 +98,8 @@ for (const file of htmlFiles) {
   const main = /<main id="main">([\s\S]*?)<\/main>/.exec(html)?.[1];
   if (main === undefined) fail(`${url}: no <main> — heading check cannot run`);
   else {
+    if (!SEARCH_MOUNT.test(html))
+      fail(`${url}: no search mount — <main id="main"> must open with the .menu button`);
     const h1s = [...main.matchAll(/<h1\b/g)];
     if (h1s.length !== 1)
       fail(`${url}: ${h1s.length} <h1> in <main>, expected exactly 1`);
@@ -141,6 +151,14 @@ for (const file of htmlFiles) {
   if (!/<meta property="og:description" content="[^"]+"/.test(html))
     fail(`${url}: empty og:description`);
 
+  // app.js reads the global search.js defines, so both tags must ship, in that order.
+  const scripts = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+  const at = (f) => scripts.indexOf(`/${f}`);
+  if (at("search.js") < 0 || at("app.js") < 0)
+    fail(`${url}: loads ${scripts.join(", ") || "no scripts"} — search needs /search.js and /app.js`);
+  else if (at("search.js") > at("app.js"))
+    fail(`${url}: /app.js loads before /search.js — searchCore would be undefined`);
+
   for (const m of html.matchAll(/<!--[\s\S]*?-->/g)) {
     const body = m[0].slice(4, -3).trim();
     if (isRationale(body))
@@ -164,6 +182,29 @@ if (!mdFiles.length) fail(`no content files under ${CONTENT}`);
 for (const rel of mdFiles) {
   const first = readFileSync(join(CONTENT, rel), "utf8").split("\n", 1)[0].trim();
   if (first !== "---") fail(`src/content/pages/${rel}: does not start with ---`);
+}
+
+// app.js and search.js run in every page and neither is parsed by the build, so this is
+// the only thing between a typo and a site with no search.
+for (const asset of ["app.js", "search.js"]) {
+  const shipped = join(DIST, asset);
+  if (!existsSync(shipped)) {
+    fail(`dist/${asset} missing — every page 404s on it`);
+    continue;
+  }
+  const code = readFileSync(shipped, "utf8");
+  const bareCode = code.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ");
+  if (ESM_IN_CLASSIC_SCRIPT.test(bareCode))
+    fail(`dist/${asset} uses export in a classic script — the browser discards the file`);
+  if (asset === "search.js" && !/return \{ prepare, score, searchPages \}/.test(code))
+    fail("dist/search.js no longer exposes prepare, score and searchPages");
+  if (asset === "app.js") {
+    for (const call of ["searchCore.prepare", "searchCore.searchPages"]) {
+      if (!code.includes(call)) fail(`dist/app.js never calls ${call}`);
+    }
+    if (!/getElementById\("main"\)/.test(code))
+      fail('dist/app.js no longer mounts search in getElementById("main")');
+  }
 }
 
 // search.json is fetched by assets/app.js at the site root; if it is absent or malformed,

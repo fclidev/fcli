@@ -1,5 +1,6 @@
 // Progressive enhancement only: the site is complete and navigable without JS.
-// 1. mobile nav toggle  2. toc scroll-spy  3. client-side search over search.json
+// 1. mobile nav toggle  2. toc scroll-spy
+// 3. client-side search: scoring in search.js, which loads first and defines `searchCore`.
 
 const root = document.body;
 
@@ -88,88 +89,60 @@ if (tocLinks.length && "IntersectionObserver" in window) {
   targets.forEach((t) => spy.observe(t));
 }
 
-// Search: one fetch of search.json, then a naive scored match per keystroke.
-// Pages without an h1 as the article's first child get no search box.
-const searchBox = document.querySelector("article > h1");
-if (searchBox) {
-  const index = { pages: null };
+// search.json is emitted at the site root (see src/integrations/site-index.ts).
+const SEARCH_ROOT = "/";
+const searchState = { pages: null };
 
-  async function loadIndex() {
-    if (index.pages) return index.pages;
-    try {
-      const res = await fetch(`${relativeBase()}search.json`);
-      index.pages = (await res.json()).map((p) => ({
-        ...p,
-        hay: `${p.title} ${p.summary} ${p.body}`.toLowerCase(),
-      }));
-    } catch {
-      index.pages = [];
-    }
-    return index.pages;
+async function fetchSearchIndex() {
+  if (searchState.pages) return searchState.pages;
+  try {
+    const res = await fetch(`${SEARCH_ROOT}search.json`);
+    searchState.pages = searchCore.prepare(await res.json());
+  } catch {
+    searchState.pages = [];
   }
+  return searchState.pages;
+}
 
-  function relativeBase() {
-    // search.json is emitted at the site root (see src/integrations/site-index.ts), so
-    // the answer is a root-absolute path. Deriving it from the first sidebar link used to
-    // work because every link in there is root-absolute, but the sidebar no longer exists
-    // on the homepage, the ucks listing or the error page — so that lookup silently
-    // reached the fallback on exactly the pages where navigation is thinnest.
-    return "/";
-  }
-
-  function score(page, terms) {
-    let s = 0;
-    for (const term of terms) {
-      if (!page.hay.includes(term)) return 0;
-      if (page.title.toLowerCase().includes(term)) s += 8;
-      if (page.summary.toLowerCase().includes(term)) s += 4;
-      s += 1;
-    }
-    return s;
-  }
-
+// <main id="main"> is the mount's anchor: unlike a heading, Page.astro emits it on every
+// page. check.js asserts the mount survived the templates.
+const searchHost = document.getElementById("main");
+if (searchHost) {
   const mount = document.createElement("div");
   mount.className = "search";
   mount.innerHTML = `<input type="search" placeholder="Search the docs…" aria-label="Search the docs">
 <div id="search-results" aria-live="polite"></div>`;
   // The menu button stays the first tab stop, hence after it rather than prepended.
-  if (root.classList.contains("has-hero")) {
-    const main = document.getElementById("main");
-    const menu = main.querySelector(".menu");
-    if (menu) menu.after(mount);
-    else main.prepend(mount);
-  } else {
-    searchBox.parentNode.insertBefore(mount, searchBox);
-  }
+  const menu = searchHost.querySelector(".menu");
+  if (menu) menu.after(mount);
+  else searchHost.prepend(mount);
 
   const input = mount.querySelector("input");
   const results = mount.querySelector("#search-results");
 
-  input.addEventListener("input", async () => {
-    const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    if (terms.length < 2) {
-      results.innerHTML = "";
-      return;
-    }
-    const pages = await loadIndex();
-    const hits = pages
-      .map((p) => ({ page: p, s: score(p, terms) }))
-      .filter((h) => h.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, 8);
-    results.innerHTML = hits.length
-      ? `<ul>${hits
-          .map((h) => {
-            const snip = snippet(h.page.body, terms[terms.length - 1]);
-            return `<li><a href="${h.page.url}"><span class="hit-title">${escapeHtml(
-              h.page.title,
-            )}</span><span class="hit-url">${escapeHtml(h.page.url)}</span>${
-              snip ? `<span class="hit-snip">${escapeHtml(snip)}…</span>` : ""
-            }</a></li>`;
-          })
-          .join("")}</ul>`
-      : `<p class="empty">No matches for “${escapeHtml(input.value)}”.</p>`;
-  });
+  input.addEventListener("input", () => renderSearchResults(input, results));
+}
+
+async function renderSearchResults(input, results) {
+  if (!input.value.trim()) {
+    results.innerHTML = "";
+    return;
+  }
+  const pages = await fetchSearchIndex();
+  const hits = searchCore.searchPages(pages, input.value);
+  const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+  results.innerHTML = hits.length
+    ? `<ul>${hits
+        .map((h) => {
+          const snip = snippet(h.page.body, terms[terms.length - 1]);
+          return `<li><a href="${h.page.url}"><span class="hit-title">${escapeHtml(
+            h.page.title,
+          )}</span><span class="hit-url">${escapeHtml(h.page.url)}</span>${
+            snip ? `<span class="hit-snip">${escapeHtml(snip)}…</span>` : ""
+          }</a></li>`;
+        })
+        .join("")}</ul>`
+    : `<p class="empty">No matches for “${escapeHtml(input.value)}”.</p>`;
 }
 
 function snippet(body, term) {

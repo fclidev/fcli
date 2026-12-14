@@ -6,7 +6,7 @@
   "description": "Documentation site for f — static HTML, built with Astro",
   "scripts": {
     "build": "astro build",
-    "check": "astro build && node check.js",
+    "check": "astro build && node check.js && node test/search.test.mjs",
     "dev": "astro dev",
     "preview": "astro preview",
     "measure:streams": "node scripts/measure-streams.mjs",
