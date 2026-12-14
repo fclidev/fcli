@@ -505,18 +505,10 @@ body.home article {
   margin: -0.35rem 0 1.1rem;
 }
 
-.hero-title {
-  /* Monospace like the topbar brand; .hero-title is the homepage h1. */
-  font-family: var(--mono);
-  font-size: clamp(2.4rem, 6vw, 3.4rem);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.045em;
-  margin: 0 0 0.55rem;
-  color: var(--ink);
-}
 .hero-lede {
+  /* The h1 UA sheet would make the page's one heading big and bold. */
   font-size: 1.12rem;
+  font-weight: 400;
   line-height: 1.55;
   color: var(--ink-soft);
   margin: 0 0 1.6rem;

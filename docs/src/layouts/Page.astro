@@ -52,7 +52,7 @@ const {
 
 // The hero is a component (see Hero.astro), not injected markup, so nothing here takes
 // content as HTML. Class names on the wrapper are load-bearing: style.css styles
-// .hero-title, .terminal and friends.
+// .hero-lede, .install and friends.
 const tocEntries = headings.filter((h) => h.level === 2);
 const hasToc = tocEntries.length > 0;
 
@@ -62,9 +62,9 @@ const hasToc = tocEntries.length > 0;
 // gets the sidebar without anyone remembering to say so.
 const isDocs = slug === "docs/index" || slug.startsWith("docs/");
 
-// app.js adds `has-hero` / `has-copy` / `has-menu` to <body> at runtime for some of
-// these states, but the toc and hero classes must be present before first paint or
-// the layout reflows; `doc`/`home` is what style.css keys its grid off.
+// app.js adds `has-copy` / `has-menu` to <body> at runtime for some of these states,
+// but the toc and hero classes must be present before first paint or the layout
+// reflows; `doc`/`home` is what style.css keys its grid off.
 // `has-copy` is intentionally absent here — app.js sets it once it has found a
 // [data-copy] button, and pre-setting it would flash a copy affordance on pages
 // that have no copy buttons.
