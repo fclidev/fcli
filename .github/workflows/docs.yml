@@ -82,6 +82,16 @@ jobs:
         working-directory: docs
         run: npm ci --no-audit --no-fund
 
+      # check.js asserts every documented `f <name>` resolves, and the only authority for
+      # that is a real f against a real store. `npm i -g` plus one `f up` into an empty HOME
+      # gives the check the published bundle rather than this runner's nothing, so the docs
+      # are validated against what a reader actually installs. If the fetch fails the step
+      # fails: a docs build that could not check its commands should not look like a pass.
+      - name: install f for the docs' command check
+        run: |
+          npm i -g @fcli.dev/f --no-audit --no-fund
+          f up
+
       - name: build and check
         working-directory: docs
         env:
