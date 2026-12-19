@@ -48,10 +48,23 @@ npm unlink -g f
 
 On first run, `f` seeds `~/.f/f.config.json` with the
 [`@fcli.dev/ucks`](https://www.npmjs.com/package/@fcli.dev/ucks) npm package as
-its only source, installs it into the store (`~/.f/ucks/ucks/`), and registers
-the ucks it contains. The package is the published build of the
+its only source. The package is the published build of the
 [fcli-ucks](https://github.com/fclidev/fcli-ucks) repo - same ucks, delivered
 as a versioned npm package instead of a git clone. Override the default source
 with the `F_UCKS_REPO` environment variable before the first run (a git URL
-still works - the clone flow is unchanged). See [Builtins](/docs/builtins/) for what
-you get and [Config](/docs/config/) for the full picture.
+still works - the clone flow is unchanged).
+
+Seeding the config is all that first run does. Auto-install fetches git sources
+only, and only when the store is empty, so an npm source is not downloaded
+until you run `f up`:
+
+```sh
+f up         # f: installed @fcli.dev/ucks (0.4.3) → ~/.f/ucks/ucks
+f            # config creds search skills uck v
+```
+
+Until then `f` prints its version, an empty name grid, and `f: unknown uck` for
+every uck name - `f v` included, because that one is a uck; `f --version` is the
+form core answers. See [Update](/docs/update/) for what `f up` does. For what
+the default bundle contains, see [Builtins](/docs/builtins/);
+for the config file itself, [Config](/docs/config/).

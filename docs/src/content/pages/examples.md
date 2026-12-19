@@ -37,13 +37,13 @@ printed on demand, costing nothing until you ask.
 
 ## What it is
 
-Three files, and the smallest one is the interesting one:
+Three source files, and the smallest one is the interesting one:
 
 | file           | lines | bytes | role                                    |
 | -------------- | ----: | ----: | --------------------------------------- |
 | `index.js`     |   266 | 10171 | the command                             |
 | `SKILL.md`     |    50 |  2260 | what the session learned, for next time |
-| `package.json` |     6 |   169 | `type: module` — and no dependencies    |
+| `package.json` |    10 |   225 | `type: module` - and no dependencies   |
 
 No `node_modules`. `fetch` and a regular expression do the work. A uck is a
 directory with an `index.js` that exports `register(ctx)`, so the entire
@@ -118,13 +118,15 @@ blame:
 
 ```console
 $ ls ~/.f/ucks/kensand-fcli-ucks/ddg/
-SKILL.md  index.js  package.json
+index.js  package.json  package-lock.json  SKILL.md
 ```
 
-Three committed files, plus a `package-lock.json` that `f up` materialises when it
-installs the bucket. The bucket is a clone, so `git blame` on an installed command
-works, and `f up` resets it to the remote - which is why publishing a uck means
-pushing, not merely committing.
+Three committed source files plus a `package-lock.json` that is committed too - a
+lockfileVersion 3 with only the root package in it, which is what `npm i` writes
+for a uck with no dependencies, and is what makes that install reproducible. The
+bucket is a clone, so `git blame` on an installed command works, and `f up`
+resets it to the remote - which is why publishing a uck means pushing, not merely
+committing.
 
 Installing someone else's uck means running their code with your privileges - 
 ucks are plain Node with no sandbox, and this one is a personal bucket, not a

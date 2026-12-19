@@ -22,7 +22,7 @@ format, no frontmatter, no schema - write prose, read it with `f skills show`.
 ## Managing skills
 
 ```sh
-f skills                     # show the default skill
+f skills                     # list skills (name + path)
 f skills ls                  # list skills (name + path)
 f skills show <name>         # print a skill's markdown content
 f skills search <query>      # find relevant skills (name + content)
@@ -67,16 +67,17 @@ same-named uck skill, so you can override what a uck contributes.
 ## The default skill
 
 On first install, the `skills` uck seeds a `default` skill into
-`~/.f/f.config.json`, pointing at the `default.md` that ships inside it. Run
-it:
+`~/.f/f.config.json`, pointing at the `default.md` that ships inside it - the one
+skill that lands in the **global** config, while `f skills add` writes the project
+one. Read it:
 
 ```sh
-f skills
+f skills show default
 ```
 
 It is f's own usage guide - how to run ucks, how to write one, when to write
-one. It is the model for what skills are for: `f skills` (no op) is the entry
-point an LLM reads first, and everything else is one `show` away.
+one. It is the model for what skills are for: one named document an LLM reads
+first, and everything else is one `show` away.
 
 ## Skills vs. ucks
 

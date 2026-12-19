@@ -35,17 +35,17 @@ index.js:
 
 ```js
 export function register(ctx) {
-  // ctx.fVersion        — f's version
-  // ctx.contractVersion — the contract this core speaks (2)
-  // ctx.self            — this package's name
-  // (no ucks/registry here — peer access is run-time only)
+  // ctx.fVersion        - f's version
+  // ctx.contractVersion - the contract this core speaks (2)
+  // ctx.self            - this package's name
+  // (no ucks/registry here - peer access is run-time only)
 
   return {
     name: "myuck",
     desc: "what it does (terse)",
     run: (argv, args, runCtx) => {
-      // runCtx.ucks     — [{name, desc}] of every loaded uck
-      // runCtx.registry — name -> everything that uck returned
+      // runCtx.ucks     - [{name, desc}] of every loaded uck
+      // runCtx.registry - name -> everything that uck returned
       console.log("hello", args._.join(" "));
     },
   };

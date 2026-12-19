@@ -21,7 +21,9 @@
 // Exit 1 on any problem; npm run check runs this after astro build.
 
 import { existsSync, globSync, readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
@@ -207,6 +209,160 @@ if (!mdFiles.length) fail(`no content files under ${CONTENT}`);
 for (const rel of mdFiles) {
   const first = readFileSync(join(CONTENT, rel), "utf8").split("\n", 1)[0].trim();
   if (first !== "---") fail(`src/content/pages/${rel}: does not start with ---`);
+}
+
+// The site's product claim is that a machine can read it and get the command right, so a
+// top-level `f <name>` the binary does not know is a content bug, not a typo. A name is a
+// claim only where the page tells the reader to run it: an `sh`/`bash`/`console` fence, at
+// the command position. Subcommands, flags and prose mentions are the uck's own surface and
+// change without an f release. Set F_BINARY to the f entry point to check a build rather
+// than the installed binary.
+const CORE_TOP = new Set(["help", "up", "--version", "-V", "--help", "-h"]);
+const BIN_LABEL = process.env.F_BINARY || "f --help";
+// The names the default bundle ships, read from the installed source package rather than
+// typed here: a machine box carries personal ucks too, and a name set grown by them would
+// wave through a typo in a page about the builtins. That package is optional, so it is
+// allowed to be absent; what is never allowed is the check below resolving nothing.
+function bundledNames() {
+  for (const man of [
+    join(homedir(), ".f", "ucks", "ucks", "manifest.json"),
+    join(homedir(), ".f", "ucks", "ucks", "dist", "manifest.json"),
+  ]) {
+    if (!existsSync(man)) continue;
+    try {
+      const ucks = JSON.parse(readFileSync(man, "utf8")).ucks;
+      const names = Object.keys(ucks ?? {});
+      if (names.length) return new Set(names);
+    } catch {
+      break;
+    }
+  }
+  return null;
+}
+function realUckNames() {
+  const bin = process.env.F_BINARY;
+  try {
+    const out = execFileSync(bin ? process.execPath : "f", bin ? [bin, "--help"] : ["--help"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const grid = out.split("\n").slice(2).join("\n").split("f <uck>")[0];
+    const live = new Set(grid.split(/\s+/).filter(Boolean));
+    // A store that failed to load its ucks prints a short or empty grid, and every
+    // documented name would then read as a content bug. Say which one that is.
+    if (live.size < 3) {
+      fail(
+        `${bin || "f"} --help lists ${live.size} uck name(s) (${[...live].join(", ") || "none"}) `
+          + `— too few to check the docs against; a store with missing dependencies loads no ucks`,
+      );
+      return null;
+    }
+    return live;
+  } catch (e) {
+    fail(`cannot run ${bin || "f"} --help to check documented commands — ${e.message.split("\n")[0]}`);
+    return null;
+  }
+}
+const uckNames = realUckNames();
+const BUNDLE = bundledNames();
+if (uckNames) {
+  // A page naming the default bundle may name only what the bundle ships; a page about any
+  // uck may name anything installed. Two scopes, because one store holds both.
+  const BUNDLE_PAGES = new Set(["docs/builtins.md", "quickstart.md"]);
+  const documented = new Map();
+  const pageNames = new Map();
+  const onPage = (rel, name) => {
+    if (!pageNames.has(rel)) pageNames.set(rel, new Set());
+    pageNames.get(rel).add(name);
+  };
+  for (const rel of mdFiles) {
+    const body = readFileSync(join(CONTENT, rel), "utf8");
+    // A page that shows a register() for a name is showing the reader how to build
+    // that command, so `f <name>` later in the same file is the reader's own uck,
+    // not a claim about what ships.
+    const scaffolded = new Set(
+      [...body.matchAll(/\bname:\s*["']([\w-]+)["']/g)].map((m) => m[1]),
+    );
+    let fence = null;
+    for (const line of body.split("\n")) {
+      if (line.startsWith("```")) {
+        fence = line.slice(3).trim();
+        continue;
+      }
+      // Only a command fence is an instruction. A `text`/`console` block mixes a prompt
+      // with the output under it, and output lines are not commands the reader runs.
+      if (fence !== "sh" && fence !== "bash" && fence !== "console") continue;
+      // Only a line that starts the fence's command position is a command: the output
+      // under a `$ f foo` prompt is indented, and `  f foo --bar` there is not a claim.
+      const m = /^(?:\$ )?f\s+([A-Za-z][\w-]*)(?=[\s$])/.exec(line);
+      if (!m) continue;
+      if (!documented.has(m[1])) documented.set(m[1], rel);
+      onPage(rel, m[1]);
+    }
+    for (const name of scaffolded) {
+      documented.delete(name);
+      (pageNames.get(rel) ?? new Set()).delete(name);
+    }
+  }
+  // The scan above is the whole guard: if it resolves nothing, every check below passes
+  // by having nothing to say. That is the state a content round must never publish from,
+  // so a silent empty scan is an error rather than a green run.
+  if (documented.size === 0)
+    fail(
+      `command-name check found no \`f <name>\` command lines in ${mdFiles.length} content files `
+        + `— the scan is broken, not the docs`,
+    );
+  // A green run must mean the scan read the pages, not that it stopped seeing them. The
+  // floor is each page's own current set, which moves with a deliberate edit and cannot
+  // drop a page out of the check unnoticed.
+  const BUILTIN_NAMES = ["config", "creds", "search", "skills", "uck", "v"];
+  const PAGE_FLOORS = {
+    "docs/credentials.md": ["creds"],
+    "docs/recipes.md": ["creds", "fj"],
+    "docs/skills.md": ["skills"],
+    "docs/update.md": ["uck"],
+    "docs/config.md": ["config"],
+    "examples.md": ["config"],
+  };
+  const uncovered = [];
+  for (const [page, floor] of Object.entries(PAGE_FLOORS)) {
+    const seen = pageNames.get(page) ?? new Set();
+    const missing = floor.filter((n) => !seen.has(n));
+    if (missing.length) uncovered.push(`${page} (${missing.join(", ")})`);
+  }
+  if (uncovered.length)
+    fail(
+      `command-name check no longer sees the command lines of: ${uncovered.join("; ")} — ` +
+        `either the fence stopped being a command fence or the page renamed its commands`,
+    );
+  for (const page of BUNDLE_PAGES) {
+    const seen = pageNames.get(page) ?? new Set();
+    // builtins.md documents all six; quickstart.md shows a working subset and lists the
+    // rest in prose, so it only has to keep the ones its own block already shows.
+    const floor = page === "quickstart.md" ? ["search", "config", "up"] : BUILTIN_NAMES;
+    const missing = floor.filter((n) => !seen.has(n));
+    if (missing.length)
+      fail(
+        `src/content/pages/${page}: the command-name check no longer sees \`f ${missing.join(
+          "\`, `f ",
+        )}\` in its fenced blocks — a page that stops showing its own commands leaves the guard`,
+      );
+  }
+  for (const [name, rel] of documented) {
+    if (CORE_TOP.has(name)) continue;
+    if (BUNDLE_PAGES.has(rel) && BUNDLE) {
+      if (BUNDLE.has(name)) continue;
+      fail(
+        `src/content/pages/${rel}: a builtins page documents \`f ${name}\`, which the default `
+          + `bundle does not ship (it installs ${[...BUNDLE].sort().join(", ")})`,
+      );
+      continue;
+    }
+    if (uckNames.has(name)) continue;
+    fail(
+      `src/content/pages/${rel}: documents \`f ${name}\` but \`${BIN_LABEL}\` does not list a '${name}' uck`,
+    );
+  }
 }
 
 // app.js and search.js run in every page and neither is parsed by the build, so this is

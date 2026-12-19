@@ -23,10 +23,10 @@ The `index.js` exports a `register(ctx)` function.
 ```js
 // index.js
 export function register(ctx) {
-  // ctx.fVersion        — f's version, e.g. "0.4.0"
-  // ctx.contractVersion — the contract version this core implements (2)
-  // ctx.self            — this uck's own name
-  // that's all — there is no peer view at register time (see below)
+  // ctx.fVersion        - f's version, e.g. "0.4.0"
+  // ctx.contractVersion - the contract version this core implements (2)
+  // ctx.self            - this uck's own name
+  // that's all - there is no peer view at register time (see below)
 
   return {
     name: "myuck", // the word after `f`
@@ -34,7 +34,7 @@ export function register(ctx) {
     run: (argv, args, runCtx) => {
       // args._ is the remaining CLI args
       // argv is the full argv
-      // runCtx has the three keys above PLUS ucks + registry — see below
+      // runCtx has the three keys above PLUS ucks + registry - see below
       process.stdout.write("hi\n");
     },
   };
@@ -79,7 +79,7 @@ are now loud, at load, on the offending line.
 
 ```js
 export function register(_ctx) {
-  // Do not reach for peers here — ctx.registry is undefined at this point.
+  // Do not reach for peers here - ctx.registry is undefined at this point.
   return {
     name: "myuck",
     desc: "borrow a token",
@@ -127,10 +127,11 @@ Every uck `f` knows about lives in **`~/.f/ucks/<bucket>/`**.
   already a checkout, and the one you edit. Unlike a clone, a local bucket is
   walked one level deep (`<bucket>/<name>/index.js`), so keep ucks at the top
   of the directory you point at.
-- First install seeds `~/.f/f.config.json` with the defaults repo, then
-  clones each configured source into the store (only if not already
-  present).
-- Normal runs just load the store: instant, no network.
+- The first run seeds `~/.f/f.config.json` with the defaults source, and `f up`
+  installs each configured source into the store (only if not already
+  present). A normal run auto-installs **git** sources only while the store is
+  empty, and local sources on every run; an npm source waits for `f up`.
+- Other runs just load the store: instant, no network.
 - **`f up`** fetches and resets every bucket (see [Update](/docs/update/)).
 - The bucket is a cache: anything you edit under `~/.f/ucks/` is discarded
   on the next `f up`. Publish changes with `f uck push` instead.
@@ -153,10 +154,14 @@ after each install and after every `f up`. A uck that already declares a `type`
 is left alone; only ESM-looking ucks get one, so a genuine CommonJS uck is not
 flipped by a marker it never asked for.
 
-Local sources get no marker, so an ESM uck installed from a path fails to load
-(`Unexpected token 'export'`) until you add one. This bites on first try, and it
-survives `f up` - a local bucket is re-copied from its source, so the missing
-marker comes back with the copy.
+Local sources get no marker - f writes it only inside git clones. An ESM uck
+copied from a path still loads on Node >= 22.14, which is the version floor
+this package declares: Node 22.12 added `require(esm)` support and the syntax
+detection that goes with it, so a `.js` file with `import`/`export` and no
+`package.json` above it imports as ESM. Add the marker anyway. It is one line,
+it is the only thing that pins the module type against a Node change or a
+`"type": "commonjs"` manifest above the store, and every published uck carries
+one.
 
 ### Shadowing
 
@@ -174,7 +179,7 @@ you point at:
 my-ucks/
   ls/
     index.js
-    package.json    # { "type": "module" } — see ESM note above
+    package.json    # { "type": "module" } - see ESM note above
 ```
 
 ```js

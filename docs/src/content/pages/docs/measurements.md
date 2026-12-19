@@ -23,6 +23,18 @@ Every `f` figure on this site is from that run unless it says otherwise; the one
 exception is the pre-names-only listing (375/374), which is a historical
 measurement of the pre-0.4 binary and is labelled as such in the snapshot.
 
+The default bundle has changed since: `@fcli.dev/ucks` 0.4.3 ships **6** ucks
+(`providers` was folded into `creds`), and its index cost is **33** tokens for
+the whole `f` output on both `o200k_base` and `cl100k_base`, so **5.5** per uck
+against the snapshot's 5.1. Re-measure the snapshot before quoting a
+per-capability figure against a current install:
+
+```sh
+npm --prefix .. i --no-save js-tiktoken@1.0.21   # the script's only dependency
+npm --prefix .. run build                        # dist/index.js is what gets measured
+node scripts/count-tokens.mjs --store <a fresh ~/.f/ucks>
+```
+
 ## Tokenizer
 
 Counts come from [`js-tiktoken`](https://www.npmjs.com/package/js-tiktoken)
@@ -50,7 +62,7 @@ columns below are deliberately separate.
 
 | Column           | what it is                                                                              |
 | ---------------- | --------------------------------------------------------------------------------------- |
-| issuing the call | the command string tokenized — what the model writes                                    |
+| issuing the call | the command string tokenized - what the model writes                                    |
 | once per session | the `f` index: names, one grid, paid at every invocation of `f`                         |
 | per query        | the text `f search <query>` prints back                                                 |
 | definition       | a tool's full schema and description, in the request body on every call (cached or not) |
@@ -73,32 +85,35 @@ added uck has two parts, and only one of them is a name:
 
 Marginal cost - 4.00 tokens per uck - is measured directly, on a throwaway store
 of identical 5-character names, and is flat from 1 name to 32. Marginal and
-average are distinct and both are in the snapshot: on the fresh-install store - 
-the 7 ucks `@fcli.dev/ucks` seeds - the grid itself is 16 tokens for 7 names, so
-2.3 per uck, below the marginal floor because real names pack into wider columns
-than the synthetic 5-character probe assumes. The two are not interchangeable,
-and an earlier version of these docs printed the average under a heading that
-said "per uck".
-
+average are distinct. The current bundle's average is the one measured here: its
+6 names fill one 69-character row and the grid alone costs 13 tokens, so 2.2 per
+uck, below the 4.00 marginal because real names pack into wider columns than the
+synthetic 5-character probe assumes. The two are not interchangeable, and an
+earlier version of these docs printed the average under a heading that said
+"per uck".
 Projection above the measured store uses the marginal, which is conservative.
 
 | Ucks installed | `f` index (names only) | full listing (name + desc) |
 | -------------: | ---------------------: | -------------------------: |
+|              6 |                     33 |                        142 |
 |              7 |                     36 |                        154 |
-|             24 |                    116 |                          — |
-|             72 |                    308 |                          — |
-|            256 |                  1,044 |                          — |
+|             24 |                    116 |                        none |
+|             72 |                    308 |                        none |
+|            256 |                  1,044 |                        none |
 
-The 7-uck row is the fresh-install store, counted directly. The 24/72/256 rows
-are counted on synthetic stores of identical 5-character names, so they are
-comparable to each other and to the marginal - and **not** to the 7-uck row:
-real names are longer than `u0001`, so a real 24-uck store costs more than the
-116 in that row.
+The 7-uck row is the committed snapshot's store (`@fcli.dev/ucks` 0.4.1),
+counted directly. The 6-uck row is what a current install produces
+(`@fcli.dev/ucks` 0.4.3, measured against the 0.4.1 binary and js-tiktoken
+1.0.21). The 24/72/256 rows are counted on synthetic stores of identical
+5-character names, so they are comparable to each other and to the marginal -
+and **not** to the 6/7-uck rows: real names are longer than `u0001`, so a real
+24-uck store costs more than the 116 in that row.
 
 The "full listing" column is `f`'s pre-names-only output: a description per
-command, every session. At 7 ucks, 154 tokens against 36. Per line that is 6 to
-27 tokens (mean 16.4), set by how long each author wrote the description - so it
-grows with the store whether or not the added command is ever used.
+command, every session. At 7 ucks, 154 tokens against 36; at 6, 142 against 33.
+Per line that is 6 to 27 tokens (mean 17.3 at 6 ucks, 16.4 at 7), set by how
+long each author wrote the description - so it grows with the store whether or
+not the added command is ever used.
 
 ## One definition, quoted in full
 
@@ -259,7 +274,9 @@ on the discount being favorable.
   less often because definitions are long, or prefer a CLI when both are present.
   This page counts bytes on a wire, and argues from cost alone.
 - `f`'s own numbers are one store on one machine: the fresh-install store, i.e.
-  `@fcli.dev/ucks` 0.4.1 with nothing else configured. An earlier snapshot
+  `@fcli.dev/ucks` 0.4.1 with nothing else configured. `@fcli.dev/ucks` 0.4.3
+  installs 6 ucks rather than 7, and its grid was counted separately (see
+  [Index cost](#index-cost)). An earlier snapshot
   measured a store that also carried a personal bucket, and its figures could not
   be reproduced once that bucket gained ucks - which is why the store is now the
   reproducible one. A different set of ucks changes the index size, which is why

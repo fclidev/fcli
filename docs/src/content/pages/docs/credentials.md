@@ -12,7 +12,7 @@ are encrypted with AES-256-GCM.
 ```sh
 f creds unlock [passkey] [--ttl <dur>]  # start daemon (default 10m; s/m/h/d/w)
 f creds set prod.db "postgres://u:p@h" # store
-f creds get prod.db --secrets          # print — redacted without --secrets
+f creds get prod.db --secrets          # print; redacted without --secrets
 f creds ls                             # list names (provider mirrors hidden)
 f creds rm prod.db                     # remove
 f creds status                         # locked / unlocked + time left, + provider readiness
@@ -20,6 +20,7 @@ f creds forget [name…]                 # drop provider mirror(s) + the miss ca
 f creds request <name> [--timeout sec] # block until the cred is set elsewhere
 f creds waiters                        # list open waiting requests
 f creds fill [name]                    # prompt + set values for open waiters
+f creds providers [--dump|--json]      # list providers, or the discovery payload
 f creds files <sub>                    # whole files in the same box
 f creds lock                           # stop daemon, zeroize key
 ```
@@ -46,7 +47,7 @@ transcript or an agent trace leaks nothing. `request` is the same: it confirms
 the cred arrived and stays silent unless you pass `--secrets`.
 
 ```sh
-f creds get prod.db                 # [redacted — pass --secrets to reveal]
+f creds get prod.db                 # [redacted - pass --secrets to reveal]
 f creds get prod.db --secrets       # postgres://u:p@h
 f creds get prod.db --source        # value + `f: source: local:prod.db` on stderr
 ```
@@ -57,7 +58,7 @@ on the command line works, and `f` says so - anything in `argv` is readable from
 `ps` for the life of the process:
 
 ```sh
-echo SECRET | f creds set prod.db   # prints: set  prod.db  (stdin)
+echo SECRET | f creds set prod.db   # prints: set<TAB>prod.db<TAB>(stdin)
 f creds set prod.db                 # terminal: prompts without echo
 f creds set prod.db 'postgres://…'  # works, with a note about `ps`
 ```
@@ -73,15 +74,23 @@ provider (see [Providers](#providers)) and mirrors a hit into
 the box as `mirror:<name>` under a TTL, so later reads are offline, fast, and
 survive the provider being unreachable.
 
-```sh
-f creds get github.com --secrets --source
-# s3cret
-# f: source: myprov:github.com (mirrored)     ← the provider answered, not the box
+```text
+$ f creds get github.com --secrets --source
+s3cret
+f: source: myprov:github.com (mirrored)
 
-f creds ls                     # (1 provider mirror(s) hidden — --all)
-f creds ls --all               # mirror:github.com  (mirror; myprov; expires 2026-10-17T04:50:08.805Z)
-f creds forget github.com      # drop that mirror + its cached miss; no args = all mirrors
+$ f creds ls
+(1 provider mirror(s) hidden — --all)
+$ f creds ls --all
+mirror:github.com	(mirror; myprov; expires 2026-12-14T19:37:18.761Z)
+$ f creds forget github.com
+forgot	github.com
 ```
+
+`forget` prints `forgot\t<name>` when it drops a mirror and `no mirror\t<name>`
+when there was none to drop. The `f: source:` line goes to stderr and names the
+provider that answered; a value served from the box reports `local:<name>`
+instead.
 
 Because a mirror is a real copy of a secret, `f creds rm mirror:<name>` is a
 real deletion. `f creds rm <name>` where only a mirror exists drops the local
@@ -103,9 +112,13 @@ re-mirrors it. To stop a name resolving, remove it at the source.
 reported as a miss, with exit 1.
 
 ```sh
-f creds get <name> --local      # box only — f: no such cred: <name> if it is not here
+f creds get <name> --local      # box only; f: no such cred: <name> if it is not here
 f creds lookup <name> --local   # same rule, machine-facing output
 ```
+
+`f creds lookup <name>` prints the name and its source (tab-separated, e.g.
+`prod.db\tlocal:prod.db`) for a hit and exits 1 for a miss; it is the
+machine-facing form of `get` and does not appear in `f creds --help`.
 
 Use it to tell a real local secret apart from a provider mirror. `--source` still
 works alongside it, and a local hit reports `f: source: local:<name>`.
@@ -135,16 +148,30 @@ revalidated.
 ## Providers
 
 A credential provider is any uck that exports a `credentialProvider` object
-alongside `register()`. `f providers` lists them and their readiness;
-`f creds status` prints the same readiness lines.
+alongside `register()`. `f creds providers` lists them and their readiness;
+`f creds status` prints one `providers:` line per provider.
 
-```sh
-f providers            # one row per provider: myprov  uck:myprov  mirrorTtl:3600s
-f providers --dump     # the discovery payload `f creds` actually reads (--json is the same)
+```text
+$ f creds providers
+myprov	uck:myprov	mirrorTtl:3600s
+ok	1 provider(s)
+  myprov: ready — fake provider
+```
+
+`f creds providers --dump` prints the discovery payload `f creds` actually
+reads (`--json` is the same):
+
+```text
+[{"name":"myprov","uck":"myprov","entry":"/home/me/.f/ucks/provs/myprov/index.js","canWrite":false,"mirrorTtlSec":3600,"probe":"ok"}]
 ```
 
 On a fresh install there are none - no default uck is a provider - and the
-output says so with exit code 0.
+output says so with exit code 0:
+
+```text
+$ f creds providers
+(no credential providers — a uck exports 'credentialProvider')
+```
 
 The interface, normative in section 5 of `CONTRACT.md` in the
 [fcli-ucks](https://github.com/fclidev/fcli-ucks) repo:
@@ -170,16 +197,23 @@ contract:
 
 Returning `null` for a failure is the cardinal sin: an unreachable vault
 reads as "you have no such credential". Throwing is how a provider says
-*broken* rather than *absent* - verified against a provider that throws:
+*broken* rather than *absent* - measured against a fixture whose `resolve`
+fails:
 
 ```text
-f: provider 'myprov' failed: … myprov is offline     # exit 1
+$ f creds get zzz --secrets --no-cache
+f: provider 'myprov' failed: Command failed: /usr/bin/node /home/me/.f/ucks/provs/myprov/index.js resolve zzz
+myprov is offline
 ```
+
+Exit 1, and the provider's own text is carried through. `f creds` runs a
+provider's `resolve` as a child process (`index.js resolve <name>`), so what the
+child writes to stderr is part of the message rather than a separate report.
 
 `has(name)` is a trap. If it answers false, `resolve` is never called **and that
 answer is cached**. Implement it only if it can answer offline; not implementing
-it is always safe. `status()` feeds `f creds status` and `f providers` - report
-readiness, not ownership.
+it is always safe. `status()` feeds `f creds status` and `f creds providers` -
+report readiness, not ownership.
 
 Discovery imports every installed uck and reads the **module-level**
 `credentialProvider` export - putting it on the object returned by `register()`
@@ -207,9 +241,13 @@ f creds files unpack ./id_ed25519                   # restore in place (refuses 
 f creds files unpack ./id_ed25519 --force           # … overwriting, with a .bak written first
 f creds files unpack ./id_ed25519 --dir /tmp/stage  # stage under a root instead
 f creds files unpack 'file:/root/.ssh/id_ed25519' - # raw bytes to stdout
-f creds files unpack id_key '=>' /elsewhere/key     # restore to a different path
+f creds files unpack 'file:/root/.ssh/id_ed25519' '=>' /elsewhere/key
 f creds files rm ./kubeconfig.yaml                  # drop one entry + its manifest line
 ```
+
+A path argument is resolved to an absolute path, so a bare name is refused
+(`f: no such cred: id_ed25519 (for a file, pass an absolute path)`); the `=>`
+form needs the full `file:<abs>` key.
 
 ## Crossing terminals
 
@@ -246,9 +284,7 @@ visible from another terminal.
 
 `CONTRACT.md` in the [fcli-ucks](https://github.com/fclidev/fcli-ucks) repo,
 section 5, is the **normative** text for the provider interface;
-`creds/README.md` in the same repo is the operational doc that mirrors it. Where
-they disagree this page follows CONTRACT.md and the built binary - and they do
-disagree: the README calls the store `~/.f/.creds.box` and a `files list`
-subcommand, while `creds/index.js` writes `~/.f/f.creds.enc` and the subcommand
-is `files ls`, and the README lists `import`/`export` commands this build's
-`f creds` usage does not offer.
+`creds/README.md` in the same repo is the operational doc that mirrors it.
+Where they disagree this page follows CONTRACT.md and the built binary. Both
+were re-read against `f creds` 0.4.1 / `@fcli.dev/ucks` 0.4.3 for this page; if
+you are editing any of the three, re-run the commands and reconcile.

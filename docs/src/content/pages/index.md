@@ -20,9 +20,10 @@ prefix caching and tools/list discovery, `f` with its name grid.
 ### Discovery
 
 MCP: one tools/list call, full definitions cached from then on.
-`f`: one `f` call, 36-token name grid cached from then on. Both are paid once
-per session. Per capability, the `f` grid costs 5.1 tokens (36 / 7 ucks on a
-fresh install); a single MCP tool definition costs 77.6–963 tokens.
+`f`: one `f` call, its whole index cached from then on. Both are paid once
+per session. Per capability, that index costs 5.5 tokens (33 tokens over the
+6 ucks `@fcli.dev/ucks` 0.4.3 installs); a single MCP tool definition costs
+77.6–963 tokens.
 
 ### Compute
 
@@ -41,7 +42,7 @@ OpenAI, against 100% on a miss.
 
 |                        | `f`                          | MCP, cached + tools/list |
 | ---------------------- | ---------------------------- | ---------------------: |
-| Discovery, per capability | 5.1 tokens (36 / 7) | 77.6–963 tokens (one def) |
+| Discovery, per capability | 5.5 tokens (33 / 6) | 77.6–963 tokens (one def) |
 | In the body, per request | never (names are runtime output) | full definition      |
 | Re-processed, per request | never                     | not after the first    |
 | Steady-state billing   | ≈ 0                          | definition × 10–50%    |
@@ -64,7 +65,7 @@ So the defensible claims are the two the cache does not remove:
 
 Discovery does not fix either: tools/list puts the full definitions in the
 context window, and caching only discounts their rate. `f` has neither failure
-mode: the name grid is 36 tokens that occupy 0.02% of a 200k window, and it is
+mode: the whole `f` index costs 33 tokens, 0.02% of a 200k window, and it is
 paid once.
 
 No host process on the `f` side: one binary on `PATH`, no daemon. Details in
@@ -90,9 +91,10 @@ completion message.
 ### Extension is a directory
 
 A command is a directory containing `index.js`.
-Adding it to the store, or `npm i`-ing a package, makes it available on the next
-invocation. Extensions run in the full Node.js runtime - `child_process`, `fs`,
-`http`, the network. There is no sandbox, no manifest review, and no restart.
+Adding it to the store, or naming an npm package as a source and running `f up`,
+makes it available on the next invocation. Extensions run in the full Node.js
+runtime - `child_process`, `fs`, `http`, the network. There is no sandbox, no
+manifest review, and no restart.
 
 ## Runtime and safety
 
