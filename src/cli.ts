@@ -12,6 +12,7 @@ import {
   migrateLegacyDefaults,
   allSources,
 } from "./config.js";
+import { storeHome } from "./storehome.js";
 import { installSource, installedUcks } from "./store.js";
 import { acquireStoreLock } from "./lock.js";
 import { updateAll } from "./update.js";
@@ -137,6 +138,16 @@ export async function run(argv: string[]): Promise<void> {
   if (name === "--version" || name === "-V") {
     console.log(fVersion);
     reportPartialStore(failed);
+    return;
+  }
+
+  // `f store home` is core, not a uck (see storehome.ts): it is the only way to
+  // answer "which store is this run using, and who said so" BEFORE the store is
+  // consulted -- which is exactly the question `env -u HOME` cannot answer by
+  // construction, because the account passwd entry still resolves. It must answer
+  // against an empty or broken store too, so it runs ahead of the loader.
+  if (name === "store" && rest[0] === "home") {
+    process.stdout.write(storeHome());
     return;
   }
 
