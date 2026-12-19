@@ -263,8 +263,10 @@ function liveUckNames() {
 }
 // What the default bundle ships. `f up` installs the npm tarball flat into the bucket; a git
 // defaults source keeps the repo's layout, where the manifest sits under dist/.
+// F_HOME is a BASE directory — core's fHome() appends `/.f` to it — hence F_HOME_DIR below.
+const F_HOME_DIR = process.env.F_HOME ? join(process.env.F_HOME, ".f") : join(homedir(), ".f");
 function bundleManifest() {
-  const root = process.env.F_HOME || join(homedir(), ".f");
+  const root = F_HOME_DIR;
   for (const man of [
     join(root, "ucks", "ucks", "manifest.json"),
     join(root, "ucks", "ucks", "dist", "manifest.json"),
@@ -284,11 +286,17 @@ function bundleManifest() {
 // exactly these and the store is compared against the list, so a page's
 // `# bucket:<name>/uck` marker is checked against something versioned — renaming or dropping
 // a source fails the docs build instead of publishing a command no reader can install.
+//
+// ONE entry, and it is this project's own package. The docs site depends on nothing outside
+// this repo — not a git clone, not another project's command list — so no page may document
+// a command that comes from somewhere else. There used to be a personal bucket here because
+// docs/recipes.md documented `f fj`; the coupling went the way of the page. A third-party
+// uck can still be described in prose, with a link and no command fence for its name, but a
+// `f <name>` the default bundle does not ship is a content bug here.
 const DOC_UCK_SOURCES = {
   ucks: "@fcli.dev/ucks", // the default bundle: `f up` with no configuration
-  "kensand-fcli-ucks": "https://github.com/kensand/kensand-fcli-ucks.git", // docs/recipes.md
 };
-const UCK_ROOT = join(process.env.F_HOME || join(homedir(), ".f"), "ucks");
+const UCK_ROOT = join(F_HOME_DIR, "ucks");
 // The buckets a store actually holds: ~/.f/ucks/<bucket>. No store at all is not a
 // contradiction, only a box with nothing installed to compare against.
 function storeBuckets() {
@@ -321,10 +329,6 @@ const BUNDLE = bundleManifest();
     "examples.md": ["config"],
     "docs/config.md": ["config"],
     "docs/credentials.md": ["creds"],
-    // `f fj` is a third-party uck from a personal bucket, not a builtin: the default store
-    // does not have it, so this floor is empty and the page is covered only by the resolve
-    // check, which on a box with that bucket installed still catches a renamed command.
-    "docs/recipes.md": [],
     "docs/skills.md": ["skills"],
     "docs/update.md": ["uck"],
     "docs/extend.md": [],
@@ -342,6 +346,15 @@ const BUNDLE = bundleManifest();
     const body = readFileSync(join(CONTENT, rel), "utf8");
     // A file showing register() for a name is teaching the reader to build that command, so
     // `f <name>` in the same file is the reader's own uck, not a claim about what ships.
+    // SCOPE LIMIT, and it is a known one: this reads the whole file, so a page whose template
+    // declares `name: "ddg"` stops checking every `f ddg` on that page. quickstart.md
+    // (`f hello`) and extend.md (`f myuck`) need exactly this leniency and pay for it with a
+    // name they will never be asked about; examples.md documents a real third-party uck under
+    // the same exemption, so its `f ddg` lines are NOT checked here — they are covered by
+    // PAGE_FLOORS (the page stays in the scan, and dropping `f config` from it reddens) and by
+    // the link checker. Tightening this to "same fence only" was tried and rejected: it fails
+    // quickstart.md and extend.md, because those pages run the reader's own uck outside the
+    // template's fence, which is what they are supposed to teach.
     const scaffolded = new Set([...body.matchAll(/\bname:\s*["']([\w-]+)["']/g)].map((m) => m[1]));
     let fence = "";
     // Attribution is per command, scoped to the section a reader is actually in, so an
@@ -467,8 +480,12 @@ const BUNDLE = bundleManifest();
     );
   if (!BUNDLE)
     fail(
-      "command-name check cannot tell what the default bundle ships: no $F_HOME/ucks/ucks/"
-        + "manifest.json — run `f up` so the builtin scope has an authority",
+      `command-name check cannot tell what the default bundle ships: no ${join(
+        F_HOME_DIR,
+        "ucks",
+        "ucks",
+        "manifest.json",
+      )} — run \`f up\` so the builtin scope has an authority`,
     );
 }
 

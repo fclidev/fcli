@@ -152,5 +152,5 @@ instead:
 
 Ask an agent for the thing you keep doing by hand - the third `curl` to the same
 endpoint this week - and ask it to leave a uck behind. The contract is on the
-[Ucks](/docs/ucks/) page, and [Recipes](/docs/recipes/) walks through a second
-case: an API that returned a zip where a JSON wrapper assumed text.
+[Ucks](/docs/ucks/) page, and [Extend](/docs/extend/) covers the npm-package form
+of the same thing, for a uck you want to version, publish, or depend on.

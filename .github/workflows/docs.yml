@@ -88,18 +88,18 @@ jobs:
       # against what a reader actually installs. If the fetch fails the step fails: a docs
       # build that could not check its commands must not look like a pass.
       #
-      # The second source is the one docs/check.js declares in DOC_UCK_SOURCES, because
-      # docs/recipes.md documents `f fj`, a third-party uck. check.js asserts the store holds
-      # every bucket that list names, so this install and that declaration are one contract:
-      # drop this line, or rename the bucket, and the docs build fails rather than quietly
-      # publishing a command its reader cannot install. It is written as a config file rather
-      # than `f config add` because `f config` is itself a uck and cannot run on a cold store.
+      # The seeded config lists ONE source: the default bundle. That is deliberate and it is
+      # the whole boundary of this job — the docs build depends on this repo and on the
+      # package it documents, and on nothing else. It used to clone a personal third-party
+      # uck bucket too, because docs/recipes.md documented `f fj`; the page no longer does,
+      # so the clone and the declaration went together. Do not add a second source back to
+      # "make a check stronger": if a page ever documents a command from a bucket this job
+      # does not ship, the fix is that page, not this step. See docs/check.js DOC_UCK_SOURCES.
       - name: install f for the docs' command check
         run: |
           npm i -g @fcli.dev/f --no-audit --no-fund
           mkdir -p ~/.f
-          printf '%s\n' '{ "ucks": [ "@fcli.dev/ucks", "https://github.com/kensand/kensand-fcli-ucks.git" ] }' \
-            > ~/.f/f.config.json
+          printf '%s\n' '{ "ucks": [ "@fcli.dev/ucks" ] }' > ~/.f/f.config.json
           f up
 
       - name: build and check

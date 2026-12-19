@@ -26,7 +26,7 @@ export interface NavSection {
 export const PAGES: NavSection[] = [
   { title: "Start", items: ["index", "install", "quickstart", "examples"] },
   { title: "Core", items: ["docs/ucks", "docs/config", "docs/skills", "docs/credentials"] },
-  { title: "Extend", items: ["docs/extend", "docs/update", "docs/recipes"] },
+  { title: "Extend", items: ["docs/extend", "docs/update"] },
   { title: "Reference", items: ["docs/builtins", "docs/measurements"] },
 ];
 
@@ -101,7 +101,6 @@ export const LABELS: Record<string, string> = {
   "docs/credentials": "Credentials",
   "docs/extend": "Extend",
   "docs/update": "Update",
-  "docs/recipes": "Recipes",
   "docs/builtins": "Builtins",
   "docs/measurements": "Measurements",
 };
