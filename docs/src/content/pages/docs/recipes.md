@@ -26,7 +26,10 @@ clone, `f fj …` just works:
 
 ```sh
 f creds set forgejo.example.com <pat>     # once, per instance
-f fj whoami                               # inside a clone
+```
+
+```sh
+f fj whoami                    # inside a clone  # bucket:kensand-fcli-ucks/fj
 ```
 
 What it could **not** do was read Actions logs, and the SDK is why: the
@@ -49,10 +52,10 @@ The API, the tasks
 endpoint, and the web UI each carry a different identifier for one run:
 
 ```sh
-f fj call listActionRuns ownerName=myorg repoName=myrepo limit=5
+f fj call listActionRuns ownerName=myorg repoName=myrepo limit=5  # bucket:kensand-fcli-ucks/fj
 # rows carry .id — 3767
 
-f fj call listActionTasks …
+f fj call listActionTasks …  # bucket:kensand-fcli-ucks/fj
 # rows carry .id — 4491 (a per-attempt row id)
 # and .run_number — 10 (what the web UI URL /actions/runs/10 shows)
 ```
@@ -68,7 +71,7 @@ The JSON printer mangled the
 binary on the way out:
 
 ```sh
-f fj GET /repos/myorg/myrepo/actions/runs/3767/logs > /tmp/logs.bin
+f fj GET /repos/myorg/myrepo/actions/runs/3767/logs > /tmp/logs.bin  # bucket:kensand-fcli-ucks/fj
 # PK..-J-...[binary re-encoded as text]
 ```
 
@@ -141,7 +144,7 @@ exercises.
 Which run, and did it break:
 
 ```sh
-f fj runs newest
+f fj runs newest  # bucket:kensand-fcli-ucks/fj
 ```
 
 ```
@@ -154,7 +157,7 @@ f fj runs newest
 Which job, and what failed:
 
 ```sh
-f fj runs 3767
+f fj runs 3767  # bucket:kensand-fcli-ucks/fj
 ```
 
 ```
@@ -164,7 +167,7 @@ f fj runs 3767
 ```
 
 ```sh
-f fj joblogs 3767 "--- FAIL"
+f fj joblogs 3767 "--- FAIL"  # bucket:kensand-fcli-ucks/fj
 ```
 
 ```
@@ -176,7 +179,7 @@ every job. The job name is in the filename, so the agent never opens a
 log viewer to learn which of five jobs blew up. Narrow to one job:
 
 ```sh
-f fj joblogs 3767 "go test|TUITest" --job tui
+f fj joblogs 3767 "go test|TUITest" --job tui  # bucket:kensand-fcli-ucks/fj
 ```
 
 ```
@@ -186,7 +189,7 @@ tui-integration-4501-attempt-1.log:711:ok      github.com/nucleotide/tui/app    
 Whole log for deeper reading (`"x"` matches nothing, so you only get the files):
 
 ```sh
-f fj joblogs 3772 "x" --out /tmp/logs3772
+f fj joblogs 3772 "x" --out /tmp/logs3772  # bucket:kensand-fcli-ucks/fj
 ```
 
 ```
@@ -211,7 +214,7 @@ attribution became the follow-up PR that cut the pipeline.
 Is the fix in yet:
 
 ```sh
-f fj runs newest && f fj joblogs 3774 "--- FAIL"
+f fj runs newest && f fj joblogs 3774 "--- FAIL"  # bucket:kensand-fcli-ucks/fj
 # silence means green
 ```
 

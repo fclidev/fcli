@@ -278,6 +278,33 @@ function bundleManifest() {
   return null;
 }
 
+// Which buckets a documented command may come from, and the contract the docs keep with
+// their reader. `f --help` cannot say where a uck was loaded from, so the repo declares it:
+// the default bundle, plus any bucket a documented command belongs to. docs.yml installs
+// exactly these and the store is compared against the list, so a page's
+// `# bucket:<name>/uck` marker is checked against something versioned — renaming or dropping
+// a source fails the docs build instead of publishing a command no reader can install.
+const DOC_UCK_SOURCES = {
+  ucks: "@fcli.dev/ucks", // the default bundle: `f up` with no configuration
+  "kensand-fcli-ucks": "https://github.com/kensand/kensand-fcli-ucks.git", // docs/recipes.md
+};
+const UCK_ROOT = join(process.env.F_HOME || join(homedir(), ".f"), "ucks");
+// The buckets a store actually holds: ~/.f/ucks/<bucket>. No store at all is not a
+// contradiction, only a box with nothing installed to compare against.
+function storeBuckets() {
+  if (!existsSync(UCK_ROOT)) return null;
+  try {
+    return new Set(
+      readdirSync(UCK_ROOT, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name),
+    );
+  } catch {
+    return null;
+  }
+}
+const STORE = storeBuckets();
+const DOC_BUCKETS = new Set(Object.keys(DOC_UCK_SOURCES));
 const uckNames = liveUckNames();
 const BUNDLE = bundleManifest();
 {
@@ -294,40 +321,79 @@ const BUNDLE = bundleManifest();
     "examples.md": ["config"],
     "docs/config.md": ["config"],
     "docs/credentials.md": ["creds"],
-    "docs/recipes.md": ["creds", "fj"],
+    // `f fj` is a third-party uck from a personal bucket, not a builtin: the default store
+    // does not have it, so this floor is empty and the page is covered only by the resolve
+    // check, which on a box with that bucket installed still catches a renamed command.
+    "docs/recipes.md": [],
     "docs/skills.md": ["skills"],
     "docs/update.md": ["uck"],
     "docs/extend.md": [],
   };
   const perPage = new Map();
   const sawCommand = new Set();
-  const note = (rel, name) => {
+  // A page is `sourced` when it tells the reader where the command comes from; see below.
+  const note = (rel, name, sourced) => {
     sawCommand.add(rel);
-    if (!perPage.has(rel)) perPage.set(rel, new Set());
-    perPage.get(rel).add(name);
+    if (!perPage.has(rel)) perPage.set(rel, new Map());
+    const names = perPage.get(rel);
+    names.set(name, (names.get(name) || false) || !!sourced);
   };
   for (const rel of mdFiles) {
-    perPage.set(rel, new Set());
     const body = readFileSync(join(CONTENT, rel), "utf8");
     // A file showing register() for a name is teaching the reader to build that command, so
     // `f <name>` in the same file is the reader's own uck, not a claim about what ships.
     const scaffolded = new Set([...body.matchAll(/\bname:\s*["']([\w-]+)["']/g)].map((m) => m[1]));
     let fence = "";
+    // Attribution is per command, scoped to the section a reader is actually in, so an
+    // unrelated repo link elsewhere on the page cannot exempt a command from the check.
+    // Three things vouch for a name, and each has to be about *this* command:
+    //   a `bucket:<uck>` marker on the command's own line — the machine-readable form;
+    //   the store path `~/.f/ucks/<bucket>/…`, which is f's own provenance layout;
+    //   a git source URL, in the command's line or in the heading of its section.
+    const BUCKET_MARK = /\bbucket:([\w\/.-]+)/;
+    const SOURCE_RE = /~\/\.f\/ucks\/[\w.-]+|https?:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+(?:\.git)?\b|github:[\w.-]+\/[\w.-]+/i;
+    let heading = "";
+    let blockMark = null; // a bucket marker seen inside the block now being scanned
     for (const line of body.split("\n")) {
       if (line.startsWith("```")) {
         fence = line.slice(3).trim();
+        blockMark = null;
         continue;
       }
-      if (!fence) continue;
+      if (!fence) {
+        if (/^#{1,6}\s/.test(line)) heading = line;
+        continue;
+      }
       const commandFence = fence === "sh" || fence === "bash" || fence === "console";
       const m = /^(?:\$ )?f\s+([A-Za-z][\w-]*)(?=[\s$])/.exec(line);
       if (!m || (!commandFence && !line.startsWith("$ "))) continue;
-      note(rel, m[1]);
+      const mark = BUCKET_MARK.exec(line);
+      if (mark) blockMark = mark[1];
+      // `# bucket:<bucket>/<uck>` names a source, and names it for one command: the uck part
+      // has to match, so a stray marker cannot cover a neighbour in the same block. A marker
+      // anywhere in a block covers that block's own uck, because a page narrating a workflow
+      // repeats the command on nine lines and repeating the citation nine times is noise.
+      const uckOf = (v) => v.split("/").pop();
+      const bucketOf = (v) => v.split("/").slice(0, -1).join("/");
+      const about = (v) => typeof v === "string" && uckOf(v) === m[1];
+      const marked = about(mark?.[1]) || about(blockMark);
+      // The bucket part has to be one this repo declares and CI installs. A citation to a
+      // bucket nobody has is the sloppiest form of what this check exists to catch.
+      if (about(mark?.[1]) && !DOC_BUCKETS.has(bucketOf(mark[1])))
+        fail(
+          `src/content/pages/${rel}: cites \`f ${m[1]}\` as coming from bucket `
+            + `'${bucketOf(mark[1])}', which docs/check.js does not declare (DOC_UCK_SOURCES: `
+            + `${[...DOC_BUCKETS].join(", ")})`,
+        );
+      // A bare store path or source URL in the command's own line, or in its section heading,
+      // is the prose form of the same citation.
+      const cited = SOURCE_RE.test(line) || SOURCE_RE.test(heading);
+      note(rel, m[1], marked || cited);
     }
     const names = perPage.get(rel);
-    for (const n of scaffolded) names.delete(n);
+    if (names) for (const n of scaffolded) names.delete(n);
   }
-  const seenNames = new Set([...perPage.values()].flatMap((s) => [...s]));
+  const seenNames = new Set([...perPage.values()].flatMap((m) => [...m.keys()]));
   // The scan is every assertion below. If it resolves nothing they all pass by having
   // nothing to say, which is the state a content round must never publish from.
   if (seenNames.size === 0)
@@ -342,7 +408,7 @@ const BUNDLE = bundleManifest();
         + `PAGE_FLOORS — the check would cover less than the site without saying so`,
     );
   const emptied = Object.keys(PAGE_FLOORS).filter(
-    (p) => PAGE_FLOORS[p].length && perPage.get(p).size === 0,
+    (p) => PAGE_FLOORS[p].length && (perPage.get(p)?.size ?? 0) === 0 && sawCommand.has(p),
   );
   if (emptied.length)
     fail(
@@ -351,7 +417,7 @@ const BUNDLE = bundleManifest();
     );
   const dropped = [];
   for (const [page, floor] of Object.entries(PAGE_FLOORS)) {
-    const have = perPage.get(page);
+    const have = perPage.get(page) ?? new Map();
     const missing = floor.filter((n) => !have.has(n));
     if (missing.length) dropped.push(`${page} (${missing.join(", ")})`);
   }
@@ -361,7 +427,7 @@ const BUNDLE = bundleManifest();
         + `documenting them, or stopped looking like a command to the scan`,
     );
   for (const [page, names] of perPage) {
-    for (const name of names) {
+    for (const [name, sourced] of names) {
       if (CORE_TOP.has(name)) continue;
       if (BUNDLE_PAGES.has(page)) {
         if (!BUNDLE || BUNDLE.names.has(name)) continue;
@@ -371,12 +437,28 @@ const BUNDLE = bundleManifest();
         );
         continue;
       }
-      if (!uckNames || uckNames.has(name)) continue;
+      // A citation says where a uck comes from; it never vouches for it existing. The live
+      // CLI is the authority on existence whenever it answered.
+      if (uckNames?.has(name)) continue;
+      // With no CLI to ask, a documented source is all there is — and the note below says
+      // this check ran without its main authority.
+      if (!uckNames && sourced) continue;
       fail(
         `src/content/pages/${page}: documents \`f ${name}\`, which ${F_BINARY || "f --help"} `
-          + `does not list as a uck`,
+          + `does not list as a uck — or name the bucket it comes from, as examples.md does`,
       );
     }
+  }
+  // The declaration and the store are one contract; see DOC_UCK_SOURCES.
+  if (STORE) {
+    const missing = [...DOC_BUCKETS].filter((b) => !STORE.has(b));
+    if (missing.length)
+      fail(
+        `docs declare uck sources for ${missing.join(", ")} (${missing
+          .map((b) => DOC_UCK_SOURCES[b])
+          .join(", ")}), absent from ${UCK_ROOT} — the docs document commands this store `
+          + `cannot run; install them (docs.yml does) or drop the declaration`,
+      );
   }
   if (!uckNames)
     fail(

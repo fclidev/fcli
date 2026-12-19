@@ -83,13 +83,23 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       # check.js asserts every documented `f <name>` resolves, and the only authority for
-      # that is a real f against a real store. `npm i -g` plus one `f up` into an empty HOME
-      # gives the check the published bundle rather than this runner's nothing, so the docs
-      # are validated against what a reader actually installs. If the fetch fails the step
-      # fails: a docs build that could not check its commands should not look like a pass.
+      # that is a real f against a real store. `npm i -g` plus `f up` into an empty HOME gives
+      # it the published bundle rather than this runner's nothing, so the docs are checked
+      # against what a reader actually installs. If the fetch fails the step fails: a docs
+      # build that could not check its commands must not look like a pass.
+      #
+      # The second source is the one docs/check.js declares in DOC_UCK_SOURCES, because
+      # docs/recipes.md documents `f fj`, a third-party uck. check.js asserts the store holds
+      # every bucket that list names, so this install and that declaration are one contract:
+      # drop this line, or rename the bucket, and the docs build fails rather than quietly
+      # publishing a command its reader cannot install. It is written as a config file rather
+      # than `f config add` because `f config` is itself a uck and cannot run on a cold store.
       - name: install f for the docs' command check
         run: |
           npm i -g @fcli.dev/f --no-audit --no-fund
+          mkdir -p ~/.f
+          printf '%s\n' '{ "ucks": [ "@fcli.dev/ucks", "https://github.com/kensand/kensand-fcli-ucks.git" ] }' \
+            > ~/.f/f.config.json
           f up
 
       - name: build and check
