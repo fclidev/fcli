@@ -5,6 +5,25 @@ All notable changes to the f CLI.
 ## [Unreleased]
 
 ### Fixed
+- **`env -u HOME` is a no-store state now, and a fresh store is not seeded in silence**
+  (fcli#13). Two holes in the same guard, both measured on the shipped bundle. (i) With `HOME`
+  removed `os.homedir()` still resolved the passwd entry, so `env -u HOME f ...` — the canonical
+  "there is no store here" probe — exited 0 against the real account store and said nothing,
+  which made every refusal path in `fHome()` unreachable through the one invocation used to test
+  for a refusal. `HOME` unset or empty is now a named no-store run: it refuses, creates nothing
+  anywhere, and the account store is reached only by an explicit `F_HOME_OPT_IN=1`, which reports
+  itself as `[HOME+opt-in]`. `f --version` and `f help` still answer (they need no store) and
+  `help` prints the reason with the empty list. An empty `HOME` and an unset one now agree; they
+  used to disagree about the same machine. (ii) An absolute `HOME` with no store was seeded with
+  zero bytes of stderr while a populated store sat elsewhere, so two workers ran against two valid
+  stores and neither was told — "0 ucks" read as "nothing installed". `HOME` stays authoritative;
+  the seed is announced on stderr with the `F_HOME=` to use instead. A relative `HOME` or
+  `F_HOME` is now refused on every command, including the store-less ones: a broken environment
+  is not an absent store, and the two messages do not offer each other's remedy.
+- **`f store home` is core**: one line naming the store this run uses, who named it
+  (`F_HOME` / `HOME` / `HOME+opt-in`), and whether a config exists there. Answered before the
+  store is consulted, so it works against an empty or broken store — which is exactly when the
+  question gets asked, and what a uck could never do.
 - **A uck whose dependencies are missing is reported as broken, not absent** (fcli#6). A uck
   that failed to load was skipped and the operator got `f: unknown uck '<name>'`, so "installed
   but unloadable" — the state one `npm install` fixes — was indistinguishable from "never

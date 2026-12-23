@@ -208,19 +208,42 @@ authentication is delegated to `git`. See [Update](/docs/update/).
 
 ## Core builtins
 
-Three commands are handled in core, before the uck registry is consulted, so
+Four commands are handled in core, before the uck registry is consulted, so
 they work even with an empty store:
 
-| Command       | Behavior                                                   |
-| ------------- | ---------------------------------------------------------- |
-| `f help`      | List every uck name, no descriptions. Also the no-arg `f`. |
-| `f --version` | Print f's version. Also `f -V`.                            |
-| `f up`        | Re-fetch every configured source into the store.           |
+| Command       | Behavior                                                      |
+| ------------- | ------------------------------------------------------------- |
+| `f help`      | List every uck name, no descriptions. Also the no-arg `f`.    |
+| `f --version` | Print f's version. Also `f -V`.                               |
+| `f store home`| Print the store this run uses and **who named it**.           |
+| `f up`        | Re-fetch every configured source into the store.              |
 
-`f help`, `f --help`, `f -h`, and bare `f` are the same thing. All three are
+`f help`, `f --help`, `f -h`, and bare `f` are the same thing. All four are
 handled before the uck registry is consulted, so they answer even with an empty
 store - which is exactly why they are core and not ucks. `f up` is the
 only routine run that touches the network - see [Update](/docs/update/).
+
+### `f store home`
+
+```sh
+f store home
+```
+
+```text
+/home/u/.f  [HOME] store
+```
+
+One line: the store path, then the source that named it in brackets, then whether
+a config exists there (`store`, `no store yet`). The source is `F_HOME`, `HOME`,
+or `HOME+opt-in`. If an account store exists somewhere else and is not this store,
+that goes to stderr.
+
+It exists because `env -u HOME f ...` is widely used as a "there is no store here"
+probe and never was one: with `HOME` removed the account entry still resolves, so
+the run silently used a real store and printed nothing about it. The honest form of
+that question is asked directly now, and it answers against an empty or broken
+store - which a uck could not do, since a wrong store home is what breaks the uck
+loader. See [Config - Where the store lives](/docs/config/#where-the-store-lives).
 
 `f search` is **not** in that table: it is an ordinary uck in the default bundle,
 not core code. Ranking is the part of discovery most likely to need tuning, and a

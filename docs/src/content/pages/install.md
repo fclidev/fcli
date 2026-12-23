@@ -54,7 +54,14 @@ as a versioned npm package instead of a git clone. Override the default source
 with the `F_UCKS_REPO` environment variable before the first run (a git URL
 still works - the clone flow is unchanged).
 
-Seeding the config is all that first run does. Auto-install fetches git sources
+Seeding the config is all that first run does - and a seed that *creates* a store
+while an account store exists elsewhere is announced on stderr rather than done in
+silence, so a fresh `HOME` never quietly becomes a second store. If `HOME` names no
+store at all (unset, empty, and no `F_HOME`), nothing is seeded anywhere and `f`
+says `f: no store home`; see
+[Where the store lives](/docs/config/#where-the-store-lives).
+
+Auto-install fetches git sources
 only, and only when the store is empty, so an npm source is not downloaded
 until you run `f up`:
 

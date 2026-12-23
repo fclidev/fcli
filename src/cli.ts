@@ -11,7 +11,10 @@ import {
   ensureGlobalConfig,
   migrateLegacyDefaults,
   allSources,
+  noStoreHomeReason,
+  NO_STORE_MARKER,
 } from "./config.js";
+import { storeHome } from "./storehome.js";
 import { installSource, installedUcks } from "./store.js";
 import { acquireStoreLock } from "./lock.js";
 import { updateAll } from "./update.js";
@@ -45,8 +48,65 @@ function getFVersion(): string {
 
 export async function run(argv: string[]): Promise<void> {
   const fVersion = getFVersion();
+  const [name, ...rest] = argv;
 
-  // First install: seed the global config with defaults (idempotent).
+  // `f store home` is core, not a uck (see storehome.ts), and it is answered
+  // BEFORE anything that could create or need a store. It is the only way to ask
+  // "which store is this run using, and who named it" — the question `env -u HOME`
+  // was wrongly used to ask, because the account passwd entry still resolves under
+  // it (fcli#13 C1). It must answer against an empty, broken or absent store, so
+  // nothing above it may depend on a store existing.
+  if (name === "store" && rest[0] === "home") {
+    process.stdout.write(storeHome());
+    return;
+  }
+
+  // Three kinds of run need no store, and they are the ONLY ones allowed to skip
+  // the guard below: `f --version` (it reads package.json), `f help` (a list of
+  // nothing is a real answer as long as the reason is printed with it), and
+  // `f store home` (answered above). Everything else is refused when no store home
+  // resolved — HOME unset or empty with no F_HOME and no opt-in — and the refusal
+  // touches no store: no seed, no lock, no install, no load. That is the state the
+  // `env -u HOME` probe believed it was asking for; here it is real and it is
+  // NAMED, instead of silently resolving the account store (fcli#13 C1).
+  //
+  // The list is an allow-list, and it has to stay one. The bug was structural
+  // ordering, not a missing check: `ensureGlobalConfig()` was the FIRST statement in
+  // run(), so whatever it could satisfy was settled before any guard could speak —
+  // `f <anything>` created a store before the caller learned its environment could
+  // not name one. A blocklist ("skip the guard for --version") reproduces that
+  // exactly, because it leaves every other command to fall through into the seed.
+  // So: handle the store-less commands here, and let the refusal below cover every
+  // command that exists or is added later.
+  //
+  // A named-but-unusable home (`invalid`) is refused ahead of even these three:
+  // it is a broken environment, not an absent store, and "no store" is the state
+  // that carries an opt-in. Do not merge the two.
+  const noStore = noStoreState();
+  if (noStore.kind === "invalid") {
+    console.error(`f: ${noStore.reason}`);
+    process.exitCode = 1;
+    return;
+  }
+  if (noStore.kind === "none") {
+    if (name === "--version" || name === "-V") {
+      console.log(fVersion);
+      return;
+    }
+    if (!name || name === "help" || name === "--help" || name === "-h") {
+      // An empty list ALONE would read as "nothing installed"; the fact is "there
+      // is no store", so the reason rides along.
+      console.log(helpNames([], fVersion));
+      console.error(`f: ${noStore.reason}`);
+      return;
+    }
+    console.error(`f: ${noStore.reason}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  // First install: seed the global config with defaults (idempotent). Only reached
+  // when a store home resolved, so a refused or store-less run cannot create one.
   ensureGlobalConfig();
   // Existing installs: point a legacy git defaults source at the npm package.
   migrateLegacyDefaults();
@@ -119,8 +179,6 @@ export async function run(argv: string[]): Promise<void> {
     }
     for (const f of nest) failed[f.name] = f;
   }
-
-  const [name, ...rest] = argv;
 
   if (!name || name === "help" || name === "--help" || name === "-h") {
     console.log(helpNames(Object.values(ucks), fVersion));
@@ -272,6 +330,30 @@ function reportPartialStore(failed: Record<string, UckLoadFailure>): void {
   console.error(
     `f: ${names.length} installed uck${names.length > 1 ? "s" : ""} failed to load (${names.join(", ")}) — not listed above; see the 'f: uck' lines on stderr for the cause of each`,
   );
+}
+
+/**
+ * Classify this run's store home BEFORE anything can create or consult a store.
+ * config.ts owns the rule and hands back the reason it gave, so there is no second
+ * copy of the policy here to drift out of step with the code that decided it.
+ *
+ * `none` and `invalid` are two states and must stay two states. `none` (nothing
+ * named a store) is legitimate and its reason carries the F_HOME_OPT_IN=1 opt-in;
+ * `invalid` (a relative HOME or F_HOME) is a broken environment, gets no opt-in,
+ * and is refused even by commands that need no store. Merging them would either
+ * offer a way to get a store to someone whose environment is wrong, or hide the
+ * opt-in from someone who legitimately has no store — the same class of mistake as
+ * fcli#6 reporting an unloadable uck as an absent one.
+ */
+function noStoreState():
+  | { kind: "ok" }
+  | { kind: "invalid"; reason: string }
+  | { kind: "none"; reason: string } {
+  const reason = noStoreHomeReason();
+  if (reason === null) return { kind: "ok" };
+  return reason.startsWith(NO_STORE_MARKER)
+    ? { kind: "none", reason }
+    : { kind: "invalid", reason };
 }
 
 /** Does this run have anything to install? Avoids taking the lock when idle. */

@@ -28,6 +28,37 @@ Only `ucks` is read by core: it is the list of sources. `skills` is read by the
 `skills` uck, and anything else you put in the file is left alone for other
 ucks to use - the config is a shared JSON document, not a fixed schema.
 
+## Where the store lives
+
+The store is one directory: `<home>/.f`, holding `f.config.json` and `ucks/`.
+Which `<home>`, and who decided, is resolved in this order:
+
+1. **`F_HOME`** - used verbatim, when non-empty. A set-but-empty `F_HOME` is no
+   override at all.
+2. **`HOME`**, when it is an absolute path - even if that directory holds no
+   store. If seeding a store there happens while an account store exists
+   elsewhere, `f` says so on stderr and names the `F_HOME=` to set instead; it
+   does not move your store.
+3. **Nothing.** If `HOME` is unset or empty and `F_HOME` is not set, the run has
+   **no store**: it says `f: no store home: ...` and exits 1, and it creates
+   nothing anywhere. `f --version` and `f help` still answer, because they need no
+   store.
+4. **`F_HOME_OPT_IN=1`** - with `HOME` unset or empty, this resolves the account
+   home (the `/etc/passwd` entry for the numeric uid, falling back to
+   `os.homedir()`). `f store home` then reports the source as `HOME+opt-in`, so a
+   store you opted into is never mistaken for one `HOME` named.
+
+A relative `HOME` or a relative `F_HOME` is refused outright: the store would
+resolve inside the current directory, where the project-config walk re-loads it on
+every later run - which looks exactly like "the store lost all its ucks".
+
+Why step 3 refuses instead of guessing: `env -u HOME f ...` was used as a "there is
+no store here" probe, and under the old rule it silently used the account store -
+`os.homedir()` resolves the passwd entry without `HOME`. A probe whose answer is
+wrong in the direction of *plausible* is worse than no probe, so a missing `HOME`
+is now a state you can see, and the account store is a thing you ask for. Ask
+directly with `f store home`.
+
 ## Uck sources
 
 A source can be:
