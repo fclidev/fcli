@@ -126,6 +126,19 @@ CONTRACT.md §5–§7. Peers classify creds errors **structurally**
 6. **Config keys.** `f.config.json` uses the `ucks` array. `readConfigFile`
    also accepts legacy `extensions` for back-compat — keep that tolerant.
 
+7. **The store home is a state the caller can see** (`resolveStoreHome` in
+   `config.ts`, fcli#13). Precedence: `F_HOME` (non-empty, verbatim) → absolute
+   `HOME` → **no store**. A `HOME` that names nothing (unset or empty) is a no-store
+   run: it refuses, creates nothing, and reaches the account home only through an
+   explicit `F_HOME_OPT_IN=1`. Do not "fix" this by falling back to
+   `os.homedir()`/passwd — that is what made `env -u HOME` a probe whose answer was
+   wrong in the plausible direction. A *named-but-unusable* home (relative `HOME` or
+   `F_HOME`) is a different state and gets no opt-in. New commands that need no
+   store must be added to the allow-list at the top of `run()`; the refusal below it
+   covers everything else, so a command added later cannot fall through into the
+   seed. `ensureGlobalConfig()` must stay below that refusal, and any seed that
+   creates a store while an account store exists elsewhere stays announced.
+
 ## Sources (f.config.json `ucks` array)
 
 Each entry is either a bare string or an object:

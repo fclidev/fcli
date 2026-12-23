@@ -229,7 +229,13 @@ for (const rel of mdFiles) {
 //     any real box's store also holds personal ucks that would vouch for a dropped name.
 //   PAGE_FLOORS - what each page documented last time. This is what catches a page leaving
 //     the check by reformatting, not just a command being renamed.
-const CORE_TOP = new Set(["help", "up", "--version", "-V", "--help", "-h"]);
+// Core's own top-level commands, answered in cli.ts before the uck registry is
+// consulted, so no store can vouch for them and no store should be asked to.
+// `store` is a WORD, not a command: only `f store home` is core (src/storehome.ts),
+// and the name is exempt here because docs/check.js matches one token — a stricter
+// check would have to exempt it anyway, and would then be the only place that
+// mistakes a subcommand for a uck.
+const CORE_TOP = new Set(["help", "up", "store", "--version", "-V", "--help", "-h"]);
 const F_BINARY = process.env.F_BINARY || "";
 
 function hasOnPath(cmd) {
